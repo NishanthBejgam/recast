@@ -58,7 +58,7 @@
 
     paren: /\(([^()]{3,90})\)/g,
     quote: /["“]([^"”\n]{3,120})["”]/g,
-    cond: /\b((?:only\s)?(?:if|unless|provided|except|excluding|excl\.|not valid|valid only|subject to|T&Cs?(?:\sapply)?|terms apply|while stocks? last|till stocks? last|as long as|assuming)\b[^.;!?)\n]{0,80})/gi,
+    cond: /\b((?:only\s)?(?:if|unless|provided|except|excluding|excl\.|not valid|valid only|subject to|T&Cs?(?:\sapply)?|terms apply|while stocks? last|till stocks? last|as long as|assuming)\b[^.;!?)\n]{0,200})/gi,
 
     takeaway: /^(?:so|net|net net|effectively|effective|total|result|bottom line|tl;?dr|verdict|summary|in short|basically|that'?s|that is|which means|meaning|i\.e\.|=>|=|→|➜|➡️)\b/i,
     caveat: /^(?:note|ps|p\.s\.|nb|t&cs?|terms|disclaimer|caveat|fine print|remember|warning|⚠️|caution|fyi|edit|update)\b/i,
