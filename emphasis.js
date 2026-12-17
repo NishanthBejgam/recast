@@ -47,28 +47,36 @@
 
     price: /(?:₹|Rs\.?\s?|INR\s?|\$|€|£)\s?\d+(?:,\d+)*(?:\.\d+)?(?:\s?(?:k|K|L|lakh|lakhs|cr|crore))?(?:\s?[×x]\s?\d+)?(?:\s?(?:cashback|cash back|instant discount|discount|off|instant|flat|extra|bonus|credit|reward|saved|savings|profit|net|per\s\w+))?/g,
     pct: /\b\d{1,3}(?:\.\d+)?\s?%(?:\s?(?:instant discount|instant cashback|extra off|off|cashback|cash back|CB|discount|extra|instant|flat|savings?|reward|interest|p\.?a\.?))?/gi,
-    qty: /(?:[×x]\s?\d+|\b\d+(?:,\d{3})*\s?(?:[×x]|times)\b|\b\d+(?:,\d{3})*(?:\s[A-Za-z]+)?\s(?:orders?|accounts?|users?|cards?|txns?|transactions?|swipes?|days?|hours?|hrs|mins?|minutes?|weeks?|months?|years?|coins?|units?|pcs|pieces?|vouchers?|slots?|seats?|gm|grams?|kg|litres?|liters?|nights?|tickets?|rides?|km|steps?))\b/gi,
-    date: /\b(?:\d{1,2}(?:st|nd|rd|th)?\s(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*(?:,?\s\d{4})?\b|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\s(?:\d{4}|\d{1,2}(?:st|nd|rd|th)?(?:,?\s\d{4})?)\b|(?:Mon|Tues?|Wed(?:nes)?|Thu(?:rs)?|Fri|Sat(?:ur)?|Sun)(?:day)?\b|today(?:\sonly)?|tonight|tomorrow|midnight|this weekend|last day|ends? (?:today|tonight|soon)|\d{1,2}(?::\d{2})?\s?(?:AM|PM|am|pm)\b)/g,
+    qty: /(?:(?<![A-Za-z])[×x]\s?\d+|\b\d+(?:,\d{3})*\s?(?:[×x]|times)\b|\b\d+(?:,\d{3})*(?:\s[A-Za-z]+)?\s(?:orders?|accounts?|users?|cards?|txns?|transactions?|swipes?|days?|hours?|hrs|mins?|minutes?|weeks?|months?|years?|coins?|units?|pcs|pieces?|vouchers?|slots?|seats?|gm|grams?|kg|litres?|liters?|nights?|tickets?|rides?|km|steps?))\b/gi,
+    date: /\b(?:\d{1,2}(?:st|nd|rd|th)?\s(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*(?:,?\s\d{4})?\b|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\s(?:\d{4}|\d{1,2}(?:st|nd|rd|th)?(?:,?\s\d{4})?)\b|(?:Mon|Tues?|Wed(?:nes)?|Thu(?:rs)?|Fri|Sat(?:ur)?|Sun)(?:day)?\b|today only|tonight|tomorrow|midnight|this weekend|last day|ends? (?:today|tonight|soon)|\d{1,2}(?::\d{2})?\s?(?:AM|PM|am|pm)\b)/g,
     codeTok: /\b(?=[A-Z0-9]{5,14}\b)(?=[A-Z0-9]*\d)[A-Z]{2,}[A-Z0-9]*\b|(?<=\b(?:code|coupon|promo|voucher)\s?[:\-–]?\s)[A-Z][A-Z0-9]{3,}\b/gi, // SAVE10, or anything after "code"
     ratio: /\b\d+(?:\.\d+)?\s?:\s?\d+(?:\.\d+)?\b/g,                                     // 5:2, 1:1
     caps: /\b[A-Z][A-Z]{2,}(?:\s[A-Z]{2,})?\b/g,                                     // LIVE, BOGO, EORS
-    proper: /\b[A-Z][a-zA-Z0-9&']*(?:\s[A-Z][a-zA-Z0-9&']*){0,2}/g,
+    proper: /\b[A-Z][a-zA-Z0-9&']*(?:\s[A-Z][a-zA-Z0-9&']*){0,2}(?:\s(?:credit |debit )?cards?\b)?/g,
     cmp: /\b(\S+(?:\s\S+){0,3})\s(?:vs\.?|versus)\s(\S+(?:\s\S+){0,3})/gi,
     hot: /\b(?:LIVE(?:\snow)?|is live|now live|free(?:\sdelivery|\sshipping)?|flat|instant discount|cashback|cash back|no[-\s]cost EMI|buy\s\d\sget\s\d|BOGO|limited (?:time|stock|period)|expir(?:es|ing|y)|valid (?:till|until|on)|lowest (?:ever|price)|all[-\s]time low|price drop|stackable|extra (?:\d+%\s)?off|per (?:account|card|user|order|month)|max(?:imum)?(?:\scap)?|min(?:imum)?(?:\sorder|\sspend)?|first (?:\d+\s)?(?:orders?|users?|time)|new users?|exclusive|unlimited|lifetime free|zero (?:fee|cost|forex)|no (?:fee|charges?|minimum)|guaranteed|best (?:rate|deal|price)|effectively free|net free)\b/gi,
 
+    // A warning anywhere in a sentence: "told him, don't go to the dealer directly".
+    warn: /\b(?:don'?t|do not|never|avoid)\s[^,.;!?\n]{3,40}/gi,
+    // An example list after a comma: "the extra things, like registration, insurance and add-ons, are…"
+    example: /(?<=,\s)(?:like|such as|including|e\.g\.)\s[^.;!?()\n]{3,60}?(?=,\s(?:are|is|was|were|will|get|gets|can)\b|[.;!?]|$)/gi,
+    // A line that introduces what follows: "This is how it works.", "Here's the trick:"
+    intro: /^(?:here'?s|this is|that'?s|and) (?:how|why|what|the (?:trick|catch|hack|plan|play|deal|math|maths|catch))\b|\bhow (?:it|this) works\b/i,
     paren: /\(([^()]{3,90})\)/g,
     quote: /["“]([^"”\n]{3,120})["”]/g,
     cond: /\b((?:only\s)?(?:if|unless|provided|except|excluding|excl\.|not valid|valid only|subject to|T&Cs?(?:\sapply)?|terms apply|while stocks? last|till stocks? last|as long as|assuming)\b[^.;!?)\n]{0,200})/gi,
 
     takeaway: /^(?:so|net|net net|effectively|effective|total|result|bottom line|tl;?dr|verdict|summary|in short|basically|that'?s|that is|which means|meaning|i\.e\.|=>|=|→|➜|➡️)\b/i,
     caveat: /^(?:note|ps|p\.s\.|nb|t&cs?|terms|disclaimer|caveat|fine print|remember|warning|⚠️|caution|fyi|edit|update)\b/i,
-    imperative: /^(use|apply|add|buy|pay|grab|order|book|redeem|claim|load|stack|convert|swipe|tap|click|open|enable|activate|register|check|compare|avoid|skip|don'?t|do not|get|earn|save|spend|shop|choose|select|pick|go|visit|download|install|link|set|turn|keep|try|hold|sell|wait|make|combine|pair|split|top[-\s]?up|recharge|transfer|withdraw|invest|cancel|ask|call|mail|email|message|dm|share|follow|subscribe|watch|read|bookmark)\b((?:\s(?!(?:at|on|in|for|with|to|via|from|before|after|and|or|the|a|an)\b)[A-Za-z'-]+){0,3})/i,
+    imperative: /^(use|apply|add|buy|pay|grab|order|book|redeem|claim|load|stack|convert|swipe|tap|click|open|enable|activate|register|check|compare|avoid|skip|don'?t|do not|get|earn|save|spend|shop|choose|select|pick|go|visit|download|install|link|set|turn|keep|try|hold|sell|wait|make|combine|pair|split|top[-\s]?up|recharge|transfer|withdraw|invest|cancel|ask|call|mail|email|message|dm|share|follow|subscribe|watch|read|bookmark)\b((?:\s(?!(?:at|on|in|for|with|to|via|from|before|after|and|or)\b)[A-Za-z'-]+){0,3})/i,
     prep: /^(?:at|on|in|for|with|to|via|from|before|after|and|or|the|a|an)$/i,
   };
 
   const STOP_WORDS = new Set(['The', 'This', 'That', 'These', 'Those', 'If', 'So', 'But', 'And', 'Or', 'Because', 'Note', 'Why', 'How', 'What', 'When', 'Where', 'Which', 'Who', 'Do', 'Not', 'Yes', 'No', 'Then', 'Now', 'Here', 'There', 'It', 'Its', 'I', 'My', 'You', 'Your', 'We', 'Our', 'They', 'Their', 'He', 'She', 'One', 'Also', 'Just', 'Only', 'Even', 'Still', 'Verdict', 'Result', 'Net', 'Total', 'Effective', 'Effectively', 'Basically', 'Meaning', 'Use', 'Apply', 'Buy', 'Pay', 'Get', 'Grab', 'Stack', 'Go', 'Add', 'Check', 'Avoid', 'Skip', 'Remember', 'Update', 'Edit', 'Save', 'Earn', 'Spend', 'Book', 'Order', 'Load', 'Redeem', 'Claim', 'Free', 'Flat', 'Extra', 'Max', 'Min', 'Valid', 'Offer', 'Deal', 'Code', 'Coupon', 'Cashback', 'Discount', 'Card', 'Cards', 'Bank', 'Gift', 'Sale', 'Live', 'New', 'Old', 'Big', 'Small', 'Best', 'Worst', 'Good', 'Bad', 'Every', 'All', 'Any', 'Some', 'Most', 'Many', 'Few', 'First', 'Last', 'Next', 'Same', 'Other', 'Another', 'Each', 'Both', 'Either', 'Neither', 'Effective', 'Miles', 'Points', 'Rewards', 'Reward', 'Fee', 'Fees', 'Rate', 'Rates', 'Price', 'Prices', 'Limited', 'Lowest', 'Highest', 'Instant', 'Today', 'Tomorrow', 'Tonight', 'Yesterday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Sept', 'Oct', 'Nov', 'Dec', 'January', 'February', 'March', 'April', 'June', 'July', 'August', 'September', 'October', 'November', 'December']);
   const STOP_CAPS = new Set(['THE', 'AND', 'FOR', 'YOU', 'ARE', 'NOT', 'BUT', 'ALL', 'ANY', 'CAN', 'GET', 'NOW', 'NEW', 'PS', 'NB', 'OK', 'AM', 'PM', 'URL', 'FAQ', 'ETC', 'IMO', 'FYI', 'LOL', 'RT']);
 
+  const SUFFIX = new Set(['Bank', 'Card', 'Cards', 'Pay', 'Fresh', 'Prime', 'Gift', 'Gold', 'Rewards', 'Points', 'Miles', 'Sale', 'Store']);
+  const isStop = (w) => STOP_WORDS.has(w) || /^I['’]\w+$/.test(w) || /^[a-z]/.test(w);
   const wordCount = (s) => (s.trim().match(/\S+/g) || []).length;
   const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -120,11 +128,22 @@
     if (RX.caveat.test(plainLine) && P.italics) return F.i(plainLine);
     if (/\?$/.test(plainLine) && words <= 16 && P.italics) return F.i(plainLine);
     if (endsColon && plainLine.length <= 48) return F.b(plainLine);
-    if (RX.takeaway.test(plainLine) && words <= 12 && !/,/.test(plainLine.slice(0, 12))) return F.b(plainLine);
+    if (RX.intro.test(plainLine) && words <= 8) return boldKeepEnd(plainLine, F);
+    const lead = plainLine.match(/^(.*?\S)\s*((?:👇|⬇️|⤵️)+)\s*$/u);
+    if (lead && wordCount(lead[1]) <= 10 && !hasUrl(lead[1])) return `${F.b(lead[1])} ${lead[2]}`;
+    // "So …" is a takeaway only when it lands on a figure ("So this route saved him ₹28,000");
+    // "So I stopped him and told him…" is just the story moving on.
+    const soStory = /^so\b/i.test(plainLine) && !/[₹$%]|\d/.test(plainLine);
+    if (RX.takeaway.test(plainLine) && !soStory && words <= 14 && !/,/.test(plainLine.slice(0, 12))) {
+      const cl = plainLine.match(/^(.+?)(,\s(?:and|but|so|which)\s.+)$/);
+      return cl ? F.b(cl[1]) + cl[2] : F.b(plainLine);
+    }
     if (words <= 6 && !/[,;]/.test(plainLine) && (/!$/.test(plainLine) || !/[.?]$/.test(plainLine)) && kind !== 'kv' && !hasUrl(plainLine) && !/\b(?:code|coupon|promo|voucher)\b/i.test(plainLine)) return F.b(plainLine);
 
     return spans(raw, F, P, kind);
   }
+  // "This is how it works." -> "*This is how it works*." (marks hug the words, not the stop)
+  const boldKeepEnd = (s, F) => { const m = s.match(/^(.*?)([.!:]*)$/); return F.b(m[1]) + m[2]; };
   const hasUrl = (s) => { RX.url.lastIndex = 0; const r = RX.url.test(s); RX.url.lastIndex = 0; return r; };
 
   function spans(line, F, P, kind) {
@@ -148,7 +167,7 @@
         if (/\uE00[01]/.test(text)) continue;                 // crosses a protected token
         if (P.classes && !P.classes.has(cls)) continue;
         if (!text.trim()) continue;
-        cands.push({ s, e, score, cls, style: style || 'b' });
+        cands.push({ s, e, score: m.boost ? 2.3 : score, cls, style: style || 'b' });
         if (m[0].length === 0) rx.lastIndex++;
       }
     };
@@ -158,19 +177,21 @@
     add(RX.qty, 'qty', 2.4);
     add(RX.codeTok, 'code', 3.5, 'c', (m) => (/[a-z]/.test(m[0]) ? null : m[0]));
     add(RX.ratio, 'qty', 2.2);
-    add(RX.caps, 'caps', 2.2, 'b', (m) => (STOP_CAPS.has(m[0].replace(/\s.*/, '')) ? null : m[0]));
+    add(RX.caps, 'caps', 2.2, 'b', (m) => (STOP_CAPS.has(m[0].replace(/\s.*/, '')) || (!P.classes && /^\s[A-Z][a-z]/.test(t.slice(m.index + m[0].length))) ? null : m[0]));
     add(RX.cmp, 'cmp', 2.3);
     add(RX.hot, 'hot', 1.6);
     add(RX.proper, 'proper', 1.2, 'b', (m) => {
+      if (/\s/.test(m[0]) && /\b(?:[A-Z]{2,}|Bank|Pay|Card)\b/.test(m[0])) m.boost = true;
       // Not at the start of a sentence, and at least one word that is a real name.
       const before = t.slice(0, m.index);
       let parts = m[0].split(' ');
       // The first word of a sentence is capitalised for grammar, not because it is a name.
       if (!before.trim() || /[.!?:;]\s*$/.test(before) || /(?:^|\s)[—–-]\s*$/.test(before)) parts.shift();
-      if (!parts.some((w) => !STOP_WORDS.has(w) && !/^[A-Z]{2,}$/.test(w))) return null;
-      // trim stop words off both ends of the run
-      while (parts.length && STOP_WORDS.has(parts[0])) parts.shift();
-      while (parts.length && STOP_WORDS.has(parts[parts.length - 1])) parts.pop();
+      if (!parts.some((w) => !isStop(w) && !/^[A-Z]{2,}$/.test(w))) return null;
+      // trim stop words off both ends of the run; "Bank" / "Pay" / "card" stay after a real name
+      while (parts.length && isStop(parts[0])) parts.shift();
+      const keepEnd = (i) => (SUFFIX.has(parts[i]) || /^(?:credit|debit|cards?)$/.test(parts[i])) && parts.slice(0, i).some((w) => !isStop(w));
+      while (parts.length && isStop(parts[parts.length - 1]) && !keepEnd(parts.length - 1)) parts.pop();
       const r = parts.join(' ');
       return r.length >= 3 ? r : null;
     });
@@ -184,12 +205,16 @@
     // Verb phrase of an instruction / step
     if ((kind === 'bullet' || kind === 'text') && !P.classes) {
       const m = t.match(RX.imperative);
-      if (m && /\s/.test(m[0].trim())) cands.push({ s: 0, e: m[0].length, score: 2.0, cls: 'verb', style: 'b' });
+      const v = m && m[0].replace(/(?:\s(?:the|a|an|your|same))+$/i, '');
+      if (v && /\s/.test(v.trim())) cands.push({ s: 0, e: v.length, score: 2.0, cls: 'verb', style: 'b' });
     }
+    // A warning inside a sentence ("told him, don't go to the dealer directly")
+    if (!P.classes) add(RX.warn, 'warn', 2.5, 'b');
     if (P.italics) {
       add(RX.paren, 'paren', 1.5, 'i', (m) => m[1]);
       add(RX.quote, 'quote', 1.3, 'i', (m) => m[1]);
       add(RX.cond, 'cond', 1.4, 'i', (m) => m[1].replace(/\s+$/, ''));
+      add(RX.example, 'example', 1.3, 'i');
     }
 
     // 3. Pick: best first, no overlaps, bold budget.
