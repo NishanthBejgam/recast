@@ -41,6 +41,8 @@
     // deal words a reader scans for
     hot: /\b(?:LIVE(?:\snow)?|is live|now live|free(?:\sdelivery|\sshipping)?|flat|instant discount|cashback|cash back|no[-\s]cost EMI|buy\s\d\sget\s\d|BOGO|limited (?:time|stock|period)|expir(?:es|ing|y)|valid (?:till|until|on)|lowest (?:ever|price)|all[-\s]time low|price drop|stackable|extra (?:\d+%\s)?off|per (?:account|card|user|order|month)|max(?:imum)?(?:\scap)?|min(?:imum)?(?:\sorder|\sspend)?|first (?:\d+\s)?(?:orders?|users?|time)|new users?|exclusive|only)\b/gi,
     emoji: /[\p{Extended_Pictographic}️‍]/gu,
+    // Same link rule as emphasis.js, bare domains included - used to make links clickable.
+    link: /\bhttps?:\/\/[^\s<>()]+|\bwww\.[^\s<>()]+|\b(?:[a-z0-9-]+\.)+[a-z]{2,24}\/[^\s<>()]*|\b(?:[a-z0-9-]+\.)+(?:com|in|store|live|app|net|org|io|shop)\b/gi,
   };
   const HAS_EMOJI = /\p{Extended_Pictographic}/u;
   const HAS_URL = /https?:\/\/|www\./i;
@@ -212,7 +214,17 @@
 
   /* ---------------- preview renderers (text → safe HTML) ---------------- */
   const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const linkify = (h) => h.replace(RX.url, (u) => `<a href="${esc(u.startsWith('http') ? u : 'https://' + u)}" target="_blank" rel="noopener">${u}</a>`);
+  // A full stop or comma after a link ends the sentence, not the link.
+  const splitTrail = (u) => { const m = u.match(/[.,!?:]+$/); return m ? [u.slice(0, -m[0].length), m[0]] : [u, '']; };
+  const linkify = (h) => h.replace(RX.link, (m) => {
+    const [u, tail] = splitTrail(m); const href = u.replace(/&amp;/g, '&');
+    return `<a href="${esc(/^https?:/i.test(href) ? href : 'https://' + href)}" target="_blank" rel="noopener">${u}</a>${tail}`;
+  });
+  // Reddit's Markdown editor only auto-links http(s) and www - a bare domain needs [text](url).
+  const mdLinks = (md) => md.replace(RX.link, (m) => {
+    const [u, tail] = splitTrail(m);
+    return /^(?:https?:\/\/|www\.)/i.test(u) ? m : `[${u}](https://${u})${tail}`;
+  });
   function waHtml(t) {
     let h = esc(t);
     h = h.replace(/```([\s\S]+?)```/g, '<code>$1</code>');
@@ -263,7 +275,7 @@
     return out.filter((l) => l !== null).map((l) => {
       if (l && l.row) return l.row.map((c, i) => pad(style(c), widths[i], i === l.row.length - 1)).join('  ').replace(/\s+$/, '');
       return style(l.replace(/^- /, '• '));
-    }).join('\n');
+    }).join('\n').replace(/\n{2,}/g, '\n');   // the rich-text editor makes every line a paragraph: no empty ones between
   }
   const styleLen = (s) => s.replace(/\*\*|`|(^|[\s(])\*|\*(?=[\s.,!?:;)]|$)/g, '').length;
   function style(s) {
@@ -364,6 +376,23 @@
       ta.remove(); return ok;
     }
   }
+  // Rich copy for Reddit's rich-text editor: the HTML keeps links clickable, bold real
+  // and one paragraph per line; apps that only take plain text get the plain version.
+  async function copyRich(html, plain) {
+    try {
+      await navigator.clipboard.write([new ClipboardItem({
+        'text/html': new Blob([html], { type: 'text/html' }),
+        'text/plain': new Blob([plain], { type: 'text/plain' }),
+      })]);
+      return true;
+    } catch (e) {
+      const put = (ev) => { ev.clipboardData.setData('text/html', html); ev.clipboardData.setData('text/plain', plain); ev.preventDefault(); };
+      document.addEventListener('copy', put, { once: true });
+      let ok = false; try { ok = document.execCommand('copy'); } catch (e2) { /* ignore */ }
+      document.removeEventListener('copy', put);
+      return ok || copyText(plain);
+    }
+  }
   let snackT;
   function snack(msg) { const s = $('snack'); s.textContent = msg; s.hidden = false; clearTimeout(snackT); snackT = setTimeout(() => { s.hidden = true; }, 2200); }
 
@@ -426,8 +455,11 @@
       if (!state.converted) return;
       const k = b.dataset.copy; const p = k === 'rdTitle' ? 'rd' : k;
       let t = k === 'rdTitle' ? state.converted.rd.title : state.converted[k].text;
-      if (k === 'rd' && state.rdMode === 'plain') t = state.converted.rd.plain;
-      if (!(await copyText(t))) { snack('Copy failed — use the Raw view and select it'); return; }
+      if (k === 'rd' && state.rdMode === 'md') t = mdLinks(t);
+      const ok = k === 'rd' && state.rdMode === 'plain'
+        ? await copyRich(rdHtml(state.converted.rd.text), state.converted.rd.plain)
+        : await copyText(t);
+      if (!ok) { snack('Copy failed — use the Raw view and select it'); return; }
       b.classList.add('is-copied'); b.textContent = 'Copied ✓';
       setTimeout(() => { b.classList.remove('is-copied'); b.textContent = b.dataset.label; }, 1600);
       if (k !== 'rdTitle') { state.done.add(p); document.querySelector(`.tab[data-p="${p}"]`).classList.add('is-done'); renderProgress(); schedulePush(); }
