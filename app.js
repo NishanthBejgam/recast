@@ -49,7 +49,7 @@
 
   /* ---------------- parse ---------------- */
   function parse(text) {
-    const raw = text.replace(/\r/g, '').replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
+    const raw = text.replace(/\r/g, '').replace(/\[(#[\p{L}\p{N}_]+)\]\([^()\s]*\)/gu, '$1').replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
     const lines = raw.split('\n');
     const items = [];
     for (const line of lines) {
@@ -91,8 +91,8 @@
   const isCodeKey = (k) => /\b(code|coupon|promo|voucher)\b/i.test(k);
 
   /* ---------------- shared helpers ---------------- */
-  // Drop the # but keep the word, so "#Myntra sale" reads "Myntra sale".
-  const detag = (s) => s.replace(RX.tag, '$1$2');
+  // Drop the # but keep the word, so "#Myntra sale" reads "Myntra sale". #ad stays: it is a label.
+  const detag = (s) => s.replace(RX.tag, (m, pre, w) => (/^ad$/i.test(w) ? m : pre + w));
   const stripTrailingTags = (s) => s.replace(/(\s*#(?![\p{N}_]+(?![\p{L}\p{N}_]))[\p{L}\p{N}_]+)+\s*$/u, '').trim();
   const demention = (s) => s.replace(RX.mention, '$1$2');
   const stripEmoji = (s) => s.replace(RX.emoji, '').replace(/\s{2,}/g, ' ').trim();
@@ -501,8 +501,10 @@
   function redditUrl(rd) {
     const link = (text) => 'https://www.reddit.com/r/YCJOfficial/submit?type=TEXT&title=' + encodeURIComponent(rd.title)
       + (text ? '&text=' + encodeURIComponent(text.replace(/\n+/g, '\n\n')) : '');
+    // Only full addresses are sure to become clickable there.
+    const text = rd.plain.replace(RX.link, (u) => (/^https?:/i.test(u) ? u : 'https://' + u));
     // Styled letters take 12 characters each in a link, and very long links are refused.
-    return [rd.plain, rd.plain.normalize('NFKC'), ''].map(link).find((u) => u.length <= 7500) || link('');
+    return [text, text.normalize('NFKC'), ''].map(link).find((u) => u.length <= 7500) || link('');
   }
   $('rdOpen').addEventListener('click', () => {
     if (!state.converted) return;
