@@ -338,7 +338,7 @@
     r.rd.plain = mdToPlain(r.rd.text);
     $('rdTitle').textContent = r.rd.title; $('rdPreview').innerHTML = rdHtml(r.rd.text);
     $('rdRaw').textContent = `TITLE:\n${r.rd.title}\n\nMARKDOWN BODY:\n${r.rd.text}\n\nRICH-TEXT BODY:\n${r.rd.plain}`;
-    setNote('rd', r.rd);
+    setNote('rd', r.rd); $('rdOpen').href = redditUrl(r.rd);
 
     outEmpty.hidden = true; out.hidden = false; out.classList.remove('is-stale'); $('stale').hidden = true;
     document.querySelectorAll('.tab').forEach((t) => t.classList.remove('is-done'));
@@ -493,6 +493,22 @@
     setSyncCode(syncField.value.trim());
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('settingsScrim').hidden = true; });
+
+  /* ---------------- open in Reddit ----------------
+     Reddit's own post page takes the title and text from the link; the person
+     adds a picture and posts or schedules it there. Its editor shows ** as typed,
+     so the text goes in the rich-text style, and a blank line keeps lines apart. */
+  function redditUrl(rd) {
+    const link = (text) => 'https://www.reddit.com/r/YCJOfficial/submit?type=TEXT&title=' + encodeURIComponent(rd.title)
+      + (text ? '&text=' + encodeURIComponent(text.replace(/\n+/g, '\n\n')) : '');
+    // Styled letters take 12 characters each in a link, and very long links are refused.
+    return [rd.plain, rd.plain.normalize('NFKC'), ''].map(link).find((u) => u.length <= 7500) || link('');
+  }
+  $('rdOpen').addEventListener('click', () => {
+    if (!state.converted) return;
+    if (!$('rdOpen').href.includes('&text=')) copyRich(rdHtml(state.converted.rd.text), state.converted.rd.plain);
+    state.done.add('rd'); document.querySelector('.tab[data-p="rd"]').classList.add('is-done'); renderProgress(); schedulePush();
+  });
 
   /* ---------------- post to LinkedIn ----------------
      Only on the owner's paired devices: opening the private #pair= link once
