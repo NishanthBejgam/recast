@@ -26,8 +26,8 @@
   /* ---------------- regexes ---------------- */
   const RX = {
     url: /\bhttps?:\/\/[^\s<>()]+|\bwww\.[^\s<>()]+|\b(?:amzn\.to|amzn\.in|bit\.ly|fkrt\.(?:it|cc)|myntr\.it|ajio\.me|tinyurl\.com|t\.co|cutt\.ly)\/[^\s<>()]+/gi,
-    tag: /(^|[\s(])#([\p{L}\p{N}_]+)/gu,
-    tagOnly: /^(?:\s*#[\p{L}\p{N}_]+\s*)+$/u,
+    tag: /(^|[\s(])#(?![\p{N}_]+(?![\p{L}\p{N}_]))([\p{L}\p{N}_]+)/gu,
+    tagOnly: /^(?:\s*#(?![\p{N}_]+(?![\p{L}\p{N}_]))[\p{L}\p{N}_]+\s*)+$/u,
     mention: /(^|[\s(])@([A-Za-z0-9_]{2,})/g,
     bullet: /^\s*(?:[-*•▪▫◦➤➜→›»✅✔️✔☑️🔥💥⚡️⚡🎯👉👇✨🔹🔸🟢🟣🟠🔴⭐️⭐📌🛒💳🎁🏷️🏷]+|\d{1,2}[.)])\s+(.+)$/u,
     kv: /^\s*([^:\n.!?]{1,32}?)\s*:\s+(.+)$/,
@@ -93,7 +93,7 @@
   /* ---------------- shared helpers ---------------- */
   // Drop the # but keep the word, so "#Myntra sale" reads "Myntra sale".
   const detag = (s) => s.replace(RX.tag, '$1$2');
-  const stripTrailingTags = (s) => s.replace(/(\s*#[\p{L}\p{N}_]+)+\s*$/u, '').trim();
+  const stripTrailingTags = (s) => s.replace(/(\s*#(?![\p{N}_]+(?![\p{L}\p{N}_]))[\p{L}\p{N}_]+)+\s*$/u, '').trim();
   const demention = (s) => s.replace(RX.mention, '$1$2');
   const stripEmoji = (s) => s.replace(RX.emoji, '').replace(/\s{2,}/g, ' ').trim();
   const stripUrls = (s) => s.replace(RX.url, '').replace(/\s{2,}/g, ' ').trim();
@@ -233,7 +233,7 @@
     h = h.replace(/(^|[\s>])~([^~\n]+?)~(?=[\s<.,!?:;)]|$)/g, '$1<s>$2</s>');
     return linkify(h);
   }
-  const tagHtml = (h) => h.replace(/(^|[\s(])#([\p{L}\p{N}_]+)/gu, '$1<span class="tag">#$2</span>');
+  const tagHtml = (h) => h.replace(/(^|[\s(])#(?![\p{N}_]+(?![\p{L}\p{N}_]))([\p{L}\p{N}_]+)/gu, '$1<span class="tag">#$2</span>');
   const igHtml = (t) => tagHtml(esc(t));
   const liHtml = (t) => linkify(tagHtml(esc(t)));
   function rdHtml(md) {

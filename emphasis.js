@@ -41,7 +41,7 @@
     // domains count too: link.amazon/B099Z7ngB, whichbike.in/#hero, amazon.in.
     url: /\bhttps?:\/\/[^\s<>()]+|\bwww\.[^\s<>()]+|\b(?:[a-z0-9-]+\.)+[a-z]{2,24}\/[^\s<>()]*|\b(?:[a-z0-9-]+\.)+(?:com|in|store|live|app|net|org|io|shop)\b/gi,
     mention: /(^|[\s(])@[A-Za-z0-9_]{2,}/g,
-    tag: /(^|[\s(])#[\p{L}\p{N}_]+/gu,
+    tag: /(^|[\s(])#(?![\p{N}_]+(?![\p{L}\p{N}_]))[\p{L}\p{N}_]+/gu,
     author: /(^|[\s(])([*_~])([^*_~\n]+?)\2(?=[\s.,!?:;)]|$)/g,
     mono: /```[^`]+```|`[^`]+`/g,
 
