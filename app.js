@@ -48,8 +48,19 @@
   const HAS_URL = /https?:\/\/|www\./i;
 
   /* ---------------- parse ---------------- */
+  // Apps only make full addresses clickable for sure, so bare ones get https://.
+  // A shop name in a sentence ("on Amazon.in") is not a link and stays as typed.
+  function fullLinks(line) {
+    return line.replace(RX.link, (u, at) => {
+      const alone = !/[\p{L}\p{N}]/u.test(line.slice(0, at) + line.slice(at + u.length));
+      const isLink = u.includes('/') || u.split('.').length > 2 || alone;
+      return /^https?:/i.test(u) || /[@\w.-]$/.test(line.slice(0, at)) || !isLink ? u : 'https://' + u;
+    });
+  }
+
   function parse(text) {
-    const raw = text.replace(/\r/g, '').replace(/\[(#[\p{L}\p{N}_]+)\]\([^()\s]*\)/gu, '$1').replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
+    const raw = text.replace(/\r/g, '').replace(/\[(#[\p{L}\p{N}_]+)\]\([^()\s]*\)/gu, '$1').replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim()
+      .split('\n').map(fullLinks).join('\n');
     const lines = raw.split('\n');
     const items = [];
     for (const line of lines) {
@@ -501,10 +512,8 @@
   function redditUrl(rd) {
     const link = (text) => 'https://www.reddit.com/r/YCJOfficial/submit?type=TEXT&title=' + encodeURIComponent(rd.title)
       + (text ? '&text=' + encodeURIComponent(text.replace(/\n+/g, '\n\n')) : '');
-    // Only full addresses are sure to become clickable there.
-    const text = rd.plain.replace(RX.link, (u) => (/^https?:/i.test(u) ? u : 'https://' + u));
     // Styled letters take 12 characters each in a link, and very long links are refused.
-    return [text, text.normalize('NFKC'), ''].map(link).find((u) => u.length <= 7500) || link('');
+    return [rd.plain, rd.plain.normalize('NFKC'), ''].map(link).find((u) => u.length <= 7500) || link('');
   }
   $('rdOpen').addEventListener('click', () => {
     if (!state.converted) return;
