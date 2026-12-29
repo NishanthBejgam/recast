@@ -1,0 +1,14 @@
+# Deploy with:  npx wrangler deploy --config wrangler.post.toml   (from this folder)
+# The Buffer key is a secret:  npx wrangler secret put BUFFER_API_KEY --config wrangler.post.toml
+name = "recast-post"
+main = "post.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+PAGE_NAME = "YourCardJourney"
+# SHA-256 of the pairing token on the owner's devices (the token itself is only in private/)
+PAIR_HASH = "76c040b34958de4aa5adf3ab832f5a7d19689139d6f906f3f7be28fd21c4e624"
+
+[[kv_namespaces]]
+binding = "RC"
+id = "e314522732a148d8aafc04e45c621c17"

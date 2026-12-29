@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=20261217c" />
+  <link rel="stylesheet" href="style.css?v=20261230a" />
   <script>
     // Theme before paint: saved choice, else system.
     (function(){try{var t=localStorage.getItem('rc.theme');if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;}catch(e){}})();
@@ -194,7 +194,13 @@
           <div class="li-head">
             <img class="li-avatar" src="yourcardjourney.png" alt="" onerror="this.style.display='none'" />
             <div class="li-head-text"><strong>YourCardJourney <small>· 1st</small></strong><span>Credit cards, gift cards &amp; deals · India</span><span class="li-time">Just now · 🌐</span></div>
-            <div class="head-copy"><button class="btn btn-sm copy li" data-copy="li" type="button">Copy for LinkedIn</button></div>
+            <div class="head-copy"><button class="btn btn-sm copy li" data-copy="li" type="button">Copy for LinkedIn</button><button class="btn btn-sm li-post-open" id="liPostOpen" type="button" hidden>Post to LinkedIn</button></div>
+          </div>
+          <div class="li-post" id="liPost" hidden>
+            <label class="li-pic" id="liPicLabel"><input type="file" id="liPic" accept="image/jpeg,image/png,image/webp" /><img id="liPicImg" alt="" hidden /><span id="liPicText">Add picture</span></label>
+            <button class="btn btn-sm btn-text" id="liPicRemove" type="button" hidden>Remove</button>
+            <span class="li-post-go"><button class="btn btn-sm btn-text" id="liPostCancel" type="button">Cancel</button><button class="btn btn-sm li-post-now" id="liPostNow" type="button">Post now</button></span>
+            <p class="li-post-msg" id="liPostMsg" role="status" aria-live="polite">This goes live on the YourCardJourney page straight away.</p>
           </div>
           <div class="li-body" id="liPreview"></div>
           <div class="li-react" aria-hidden="true"><span>👍 ❤️ 💡</span><span>12 · 3 comments</span></div>
@@ -267,6 +273,6 @@
 
   <div class="snack" id="snack" role="status" aria-live="polite" hidden></div>
   <script src="emphasis.js?v=20261217c"></script>
-  <script src="app.js?v=20261217c"></script>
+  <script src="app.js?v=20261230a"></script>
 </body>
 </html>

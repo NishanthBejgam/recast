@@ -333,7 +333,7 @@
     setNote('ig', r.ig);
     // LinkedIn
     $('liPreview').innerHTML = liHtml(r.li.text); $('liRaw').textContent = r.li.text;
-    setNote('li', r.li);
+    setNote('li', r.li); if (li.text !== r.li.text) resetLiPost();
     // Reddit
     r.rd.plain = mdToPlain(r.rd.text);
     $('rdTitle').textContent = r.rd.title; $('rdPreview').innerHTML = rdHtml(r.rd.text);
@@ -415,7 +415,7 @@
     state.converted = null; state.done.clear(); state.active = 'wa';
     setLocked(false); out.hidden = true; outEmpty.hidden = false; out.classList.remove('is-stale'); $('stale').hidden = true;
     ['wa', 'ig', 'li', 'rd'].forEach((k) => { $(k + 'Preview').innerHTML = ''; $(k + 'Raw').textContent = ''; $(k + 'Raw').hidden = true; });
-    $('rdTitle').textContent = '';
+    $('rdTitle').textContent = ''; resetLiPost();
     document.querySelectorAll('.raw-toggle').forEach((b) => { b.textContent = 'Raw'; });
     document.querySelectorAll('.tab').forEach((t) => t.classList.remove('is-done'));
     document.querySelectorAll('.copy').forEach((b) => { b.classList.remove('is-copied'); b.textContent = b.dataset.label || b.textContent; });
@@ -493,6 +493,76 @@
     setSyncCode(syncField.value.trim());
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('settingsScrim').hidden = true; });
+
+  /* ---------------- post to LinkedIn ----------------
+     Only on the owner's paired devices: opening the private #pair= link once
+     stores a token, and without it the button never shows. The Worker
+     (worker/post.js) holds the Buffer key and posts as the page. */
+  const POST_URL = 'https://recast-post.yourcardjourney.workers.dev';
+  const li = { token: '', text: '', busy: false, sent: false, pic: null };
+  try {
+    const m = location.hash.match(/^#pair=([\w-]{20,})$/);
+    if (m) { localStorage.setItem('rc.pair', m[1]); history.replaceState(null, '', location.pathname); }
+    li.token = localStorage.getItem('rc.pair') || '';
+  } catch (e) { /* ignore */ }
+  $('liPostOpen').hidden = !li.token;
+  const LI_READY = $('liPostMsg').textContent;
+
+  function liMsg(text, kind, link) {
+    const el = $('liPostMsg'); el.textContent = text; el.dataset.kind = kind || '';
+    if (link && /^https:\/\//.test(link)) { const a = document.createElement('a'); a.href = link; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'View post'; el.append(' ', a); }
+  }
+  function setLiPic(file) {
+    if (li.pic) URL.revokeObjectURL($('liPicImg').src);
+    li.pic = file || null;
+    $('liPicImg').hidden = $('liPicRemove').hidden = !li.pic;
+    if (li.pic) $('liPicImg').src = URL.createObjectURL(li.pic); else { $('liPicImg').removeAttribute('src'); $('liPic').value = ''; }
+    $('liPicText').textContent = li.pic ? 'Change picture' : 'Add picture';
+  }
+  function liControls() {
+    ['liPic', 'liPicRemove', 'liPostNow'].forEach((id) => { $(id).disabled = li.busy || li.sent; });
+    $('liPostCancel').disabled = li.busy; $('liPostCancel').textContent = li.sent ? 'Close' : 'Cancel';
+    $('liPostNow').textContent = li.busy ? 'Posting\u2026' : li.sent ? 'Sent \u2713' : 'Post now';
+  }
+  function resetLiPost() {
+    if (li.busy) return;
+    li.sent = false; li.text = state.converted ? state.converted.li.text : '';
+    setLiPic(null); liControls(); liMsg(LI_READY); $('liPost').hidden = true;
+  }
+  async function liCall(path, opts) {
+    const r = await fetch(POST_URL + path, { ...opts, headers: { Authorization: 'Bearer ' + li.token } });
+    const j = await r.json();
+    if (!r.ok) throw Object.assign(new Error(j.error || 'It could not be posted.'), { told: true, unsure: j.unsure });
+    return j;
+  }
+  $('liPostOpen').addEventListener('click', () => { $('liPost').hidden = !$('liPost').hidden; });
+  $('liPostCancel').addEventListener('click', () => { $('liPost').hidden = true; });
+  $('liPic').addEventListener('change', (e) => { if (e.target.files[0]) setLiPic(e.target.files[0]); });
+  $('liPicRemove').addEventListener('click', () => setLiPic(null));
+  $('liPostNow').addEventListener('click', async () => {
+    if (!state.converted || li.busy || li.sent) return;
+    if (out.classList.contains('is-stale')) { liMsg('You changed the source. Press Re-convert first.', 'err'); return; }
+    const body = new FormData(); body.append('text', state.converted.li.text); if (li.pic) body.append('picture', li.pic);
+    li.busy = true; liControls(); liMsg('Sending it to LinkedIn. Keep this page open.');
+    let sent;
+    try { sent = await liCall('/post', { method: 'POST', body }); }
+    catch (e) {
+      li.busy = false; li.sent = !e.told || !!e.unsure; liControls();
+      liMsg(li.sent ? 'No clear answer came back. Check the LinkedIn page before you post again.' : e.message, 'err');
+      return;
+    }
+    // Buffer has it; wait for LinkedIn to accept it.
+    let st = sent;
+    for (let i = 0; i < 20 && st.status !== 'sent' && st.status !== 'error'; i++) {
+      await new Promise((ok) => setTimeout(ok, 3000));
+      try { st = await liCall('/post/' + sent.id); } catch (e) { /* keep waiting */ }
+    }
+    li.busy = false; li.sent = st.status !== 'error'; liControls();
+    if (st.status === 'error') { liMsg('LinkedIn refused it: ' + (st.error || 'no reason given'), 'err'); return; }
+    if (st.status !== 'sent') { liMsg('Buffer has the post, but LinkedIn has not confirmed it yet. Check the page in a minute.'); return; }
+    liMsg('Posted on the YourCardJourney page.', 'ok', st.link);
+    state.done.add('li'); document.querySelector('.tab[data-p="li"]').classList.add('is-done'); renderProgress(); schedulePush();
+  });
 
   /* ---------------- cross-device sync ----------------
      One JSON room per sync code on a Cloudflare Worker (worker/worker.js).
