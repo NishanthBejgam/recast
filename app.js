@@ -13,7 +13,7 @@
 
   /* ---------------- settings ---------------- */
   const DEFAULTS = {
-    waFoot: 'Have questions! Discuss here, https://www.reddit.com/r/YCJOfficial/\n\n_Shared by YourCardJourney_',
+    waFoot: '_Shared by YourCardJourney_',
     igFoot: 'Follow @yourcardjourney for daily card deals',
     igLink: '🔗 Link in bio',
     igTags: '#YourCardJourney #CreditCards #Deals #Offers #India #Cashback #SaveMoney',
@@ -22,6 +22,8 @@
   };
   let settings = { ...DEFAULTS };
   try { Object.assign(settings, JSON.parse(localStorage.getItem('rc.settings') || '{}')); } catch (e) { /* ignore */ }
+  // The old default sign-off carried a Reddit line; drop it from settings saved with it.
+  ['waFoot', 'igFoot', 'liFoot'].forEach((k) => { settings[k] = String(settings[k] || '').replace(/Have questions! Discuss here,?\s*https:\/\/www\.reddit\.com\/r\/YCJOfficial\/?\s*/gi, '').trim(); });
 
   /* ---------------- regexes ---------------- */
   const RX = {
