@@ -395,19 +395,19 @@
     setNote('ig', r.ig);
     // LinkedIn
     $('liPreview').innerHTML = liHtml(r.li.text); $('liRaw').textContent = r.li.text;
-    setNote('li', r.li); if (li.text !== r.li.text) li.reset();
+    setNote('li', r.li);
     // Reddit
     r.rd.plain = mdToPlain(r.rd.text);
     $('rdTitle').textContent = r.rd.title; $('rdPreview').innerHTML = rdHtml(r.rd.text);
     $('rdRaw').textContent = `TITLE:\n${r.rd.title}\n\nMARKDOWN BODY:\n${r.rd.text}\n\nRICH-TEXT BODY:\n${r.rd.plain}`;
     setNote('rd', r.rd); $('rdOpen').href = redditUrl(r.rd);
     // Threads
-    renderThreads(r.th); if (thPost.text !== r.th.text) thPost.reset();
+    renderThreads(r.th);
 
     outEmpty.hidden = true; out.hidden = false; out.classList.remove('is-stale'); $('stale').hidden = true;
     document.querySelectorAll('.tab').forEach((t) => t.classList.remove('is-done'));
     document.querySelectorAll('.copy').forEach((b) => { b.classList.remove('is-copied'); b.textContent = b.dataset.label || b.textContent; });
-    setLocked(true); renderProgress();
+    refreshAll(); setLocked(true); renderProgress();
     if (!quiet) schedulePush();
     if (!quiet && matchMedia('(max-width: 960px)').matches) setTimeout(() => out.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
   }
@@ -464,7 +464,7 @@
   src.addEventListener('input', () => {
     updateCount();
     try { localStorage.setItem('rc.draft', src.value); } catch (e) { /* ignore */ }
-    if (state.converted) { out.classList.add('is-stale'); $('stale').hidden = false; }
+    if (state.converted) { out.classList.add('is-stale'); $('stale').hidden = false; drawAll(); }
     schedulePush(1200);
   });
   src.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !convertBtn.disabled) convert(); });
@@ -479,7 +479,7 @@
     state.converted = null; state.done.clear(); state.active = 'wa';
     setLocked(false); out.hidden = true; outEmpty.hidden = false; out.classList.remove('is-stale'); $('stale').hidden = true;
     PLATFORMS.forEach((k) => { $(k + 'Preview').innerHTML = ''; $(k + 'Raw').textContent = ''; $(k + 'Raw').hidden = true; });
-    $('rdTitle').textContent = ''; li.reset(); thPost.reset();
+    $('rdTitle').textContent = ''; refreshAll();
     document.querySelectorAll('.raw-toggle').forEach((b) => { b.textContent = 'Raw'; });
     document.querySelectorAll('.tab').forEach((t) => t.classList.remove('is-done'));
     document.querySelectorAll('.copy').forEach((b) => { b.classList.remove('is-copied'); b.textContent = b.dataset.label || b.textContent; });
@@ -605,9 +605,9 @@
     if (th.parts.length === 1) thDone();
   });
 
-  /* ---------------- post to LinkedIn and Threads ----------------
+  /* ---------------- post to X, Threads and LinkedIn ----------------
      Only on the owner's paired devices: opening the private #pair= link once
-     stores a token, and without it the buttons never show. The Worker
+     stores a token, and without it the bar never shows. The Worker
      (worker/post.js) holds the Buffer key and posts as the page or account. */
   const POST_URL = 'https://recast-post.yourcardjourney.workers.dev';
   let pairToken = '';
@@ -616,7 +616,6 @@
     if (m) { localStorage.setItem('rc.pair', m[1]); history.replaceState(null, '', location.pathname); }
     pairToken = localStorage.getItem('rc.pair') || '';
   } catch (e) { /* ignore */ }
-  // With direct posting on, Threads needs one button: the open and copy ones are hidden.
   document.body.classList.toggle('is-paired', !!pairToken);
   async function postCall(path, opts) {
     const r = await fetch(POST_URL + path, { ...opts, headers: { Authorization: 'Bearer ' + pairToken } });
@@ -624,66 +623,99 @@
     if (!r.ok) throw Object.assign(new Error(j.error || 'It could not be posted.'), { told: true, unsure: j.unsure });
     return j;
   }
-  // p is the tab ('li' or 'th'), which is also the prefix of the panel's element ids.
-  function poster(p, name, place, fill) {
-    const el = (id) => $(p + id);
-    const me = { text: '', busy: false, sent: false, pic: null };
-    const ready = el('PostMsg').textContent;
-    el('PostOpen').hidden = !pairToken;
-
-    function msg(text, kind, link) {
-      const m = el('PostMsg'); m.textContent = text; m.dataset.kind = kind || '';
-      if (link && /^https:\/\//.test(link)) { const a = document.createElement('a'); a.href = link; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'View post'; m.append(' ', a); }
-    }
-    function setPic(file) {
-      if (me.pic) URL.revokeObjectURL(el('PicImg').src);
-      me.pic = file || null;
-      el('PicImg').hidden = el('PicRemove').hidden = !me.pic;
-      if (me.pic) el('PicImg').src = URL.createObjectURL(me.pic); else { el('PicImg').removeAttribute('src'); el('Pic').value = ''; }
-      el('PicText').textContent = me.pic ? 'Change picture' : 'Add picture';
-    }
-    function controls() {
-      ['Pic', 'PicRemove', 'PostNow'].forEach((id) => { el(id).disabled = me.busy || me.sent; });
-      el('PostCancel').disabled = me.busy; el('PostCancel').textContent = me.sent ? 'Close' : 'Cancel';
-      el('PostNow').textContent = me.busy ? 'Posting\u2026' : me.sent ? 'Sent \u2713' : 'Post now';
-    }
-    me.reset = () => {
-      if (me.busy) return;
-      me.sent = false; me.text = state.converted ? state.converted[p].text : '';
-      setPic(null); controls(); msg(ready); el('Post').hidden = true;
-    };
-    el('PostOpen').addEventListener('click', () => { el('Post').hidden = !el('Post').hidden; });
-    el('PostCancel').addEventListener('click', () => { el('Post').hidden = true; });
-    el('Pic').addEventListener('change', (e) => { if (e.target.files[0]) setPic(e.target.files[0]); });
-    el('PicRemove').addEventListener('click', () => setPic(null));
-    el('PostNow').addEventListener('click', async () => {
-      if (!state.converted || me.busy || me.sent) return;
-      if (out.classList.contains('is-stale')) { msg('You changed the source. Press Re-convert first.', 'err'); return; }
-      const body = new FormData(); fill(body, state.converted[p]); if (me.pic) body.append('picture', me.pic);
-      me.busy = true; controls(); msg(`Sending it to ${name}. Keep this page open.`);
-      let sent;
-      try { sent = await postCall('/post', { method: 'POST', body }); }
-      catch (e) {
-        me.busy = false; me.sent = !e.told || !!e.unsure; controls();
-        msg(me.sent ? `No clear answer came back. Check ${name} before you post again.` : e.message, 'err');
-        return;
-      }
-      // Buffer has it; wait for the platform to accept it.
-      let st = sent;
-      for (let i = 0; i < 20 && st.status !== 'sent' && st.status !== 'error'; i++) {
-        await new Promise((ok) => setTimeout(ok, 3000));
-        try { st = await postCall('/post/' + sent.id); } catch (e) { /* keep waiting */ }
-      }
-      me.busy = false; me.sent = st.status !== 'error'; controls();
-      if (st.status === 'error') { msg(`${name} refused it: ` + (st.error || 'no reason given'), 'err'); return; }
-      if (st.status !== 'sent') { msg(`Buffer has the post, but ${name} has not confirmed it yet. Check it in a minute.`); return; }
-      msg(`Posted on ${place}.`, 'ok', st.link);
-      state.done.add(p); document.querySelector(`.tab[data-p="${p}"]`).classList.add('is-done'); renderProgress(); schedulePush();
-    });
-    return me;
+  const PLACES = { x: ['x', 'X'], th: ['threads', 'Threads'], li: ['linkedin', 'LinkedIn'] };
+  const all = { text: null, pic: null, busy: false, ready: null, checked: 0, rows: {} };
+  const row = (p) => document.querySelector(`#allList li[data-p="${p}"]`);
+  // What already went out for this exact text is remembered, so a refresh cannot post it twice.
+  function posted() {
+    try { const o = JSON.parse(localStorage.getItem('rc.posted')); if (o && o.text === src.value.trim()) return o.links; } catch (e) { /* ignore */ }
+    return {};
   }
-  const li = poster('li', 'LinkedIn', 'the YourCardJourney page', (body, r) => body.append('text', r.text));
-  const thPost = poster('th', 'Threads', '@ycjofficial', (body, r) => { body.append('to', 'threads'); body.append('parts', JSON.stringify(r.parts)); });
+  function markPosted(p, text, link) {
+    all.rows[p] = { kind: 'ok', text: 'Posted.', link, shut: true };
+    try {
+      const o = JSON.parse(localStorage.getItem('rc.posted')), links = o && o.text === text ? o.links : {};
+      localStorage.setItem('rc.posted', JSON.stringify({ text, links: { ...links, [p]: link || '' } }));
+    } catch (e) { /* ignore */ }
+  }
+  function tabDone(p) {
+    const t = document.querySelector(`.tab[data-p="${p}"]`);
+    if (t && state.converted) { state.done.add(p); t.classList.add('is-done'); }
+  }
+  function setAllPic(file) {
+    if (all.pic) URL.revokeObjectURL($('allPicImg').src);
+    all.pic = file || null;
+    $('allPicImg').hidden = $('allPicRemove').hidden = !all.pic;
+    if (all.pic) $('allPicImg').src = URL.createObjectURL(all.pic); else { $('allPicImg').removeAttribute('src'); $('allPic').value = ''; }
+    $('allPicText').textContent = all.pic ? 'Change picture' : 'Add picture';
+  }
+  const chosen = () => Object.keys(PLACES).filter((p) => { const b = row(p).querySelector('input'); return b.checked && !b.disabled; });
+  function drawAll() {
+    $('allBar').hidden = !pairToken || !state.converted;
+    for (const p of Object.keys(PLACES)) {
+      const r = all.rows[p] || {}, can = all.ready ? all.ready[PLACES[p][0]] : false;
+      const box = row(p).querySelector('input'), m = row(p).querySelector('.all-msg');
+      box.disabled = !!r.shut || can !== true;
+      m.dataset.kind = r.kind || '';
+      m.textContent = r.text || (can === true ? '' : can || (all.failed ? 'Could not reach the posting service. Refresh the page.' : 'Checking\u2026'));
+      if (r.link && /^https:\/\//.test(r.link)) { const a = document.createElement('a'); a.href = r.link; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'View post'; m.append(' ', a); }
+    }
+    const names = chosen().map((p) => PLACES[p][1]);
+    $('allPost').textContent = all.busy ? 'Posting\u2026' : names.length ? 'Post to ' + names.join(', ').replace(/, ([^,]*)$/, ' and $1') : 'Post';
+    $('allPost').disabled = all.busy || !names.length || out.classList.contains('is-stale');
+    $('allPic').disabled = $('allPicRemove').disabled = all.busy;
+  }
+  function refreshAll() {
+    const text = state.converted ? src.value.trim() : null;
+    if (!all.busy && text !== all.text) { all.text = text; all.rows = {}; setAllPic(null); Object.keys(PLACES).forEach((p) => { row(p).querySelector('input').checked = true; }); }
+    if (text) for (const [p, link] of Object.entries(posted())) { all.rows[p] = all.rows[p] || { kind: 'ok', text: 'Posted.', link, shut: true }; tabDone(p); }
+    drawAll();
+  }
+  async function checkReady() {
+    if (!pairToken) return;
+    all.checked = Date.now();
+    try { all.ready = await postCall('/ready'); all.failed = false; } catch (e) { all.failed = !all.ready; }
+    drawAll();
+  }
+  async function sendTo(p, text, conv, pic) {
+    const [to, name] = PLACES[p], body = new FormData();
+    const say = (kind, t, shut) => { all.rows[p] = { kind, text: t, shut }; drawAll(); };
+    body.append('to', to);
+    if (p === 'th') body.append('parts', JSON.stringify(conv.th.parts)); else body.append('text', p === 'x' ? text : conv.li.text);
+    if (pic) body.append('picture', pic);
+    say('', 'Posting\u2026', true);
+    let sent;
+    try { sent = await postCall('/post', { method: 'POST', body }); }
+    catch (e) {
+      const unsure = !e.told || !!e.unsure;
+      say('err', unsure ? `No clear answer came back. Check ${name} before you post again.` : e.message, unsure);
+      return;
+    }
+    // Buffer has it; wait for the platform to accept it.
+    let st = sent;
+    for (let i = 0; i < 20 && st.status !== 'sent' && st.status !== 'error'; i++) {
+      await new Promise((ok) => setTimeout(ok, 3000));
+      try { st = await postCall('/post/' + sent.id); } catch (e) { /* keep waiting */ }
+    }
+    if (st.status === 'error') { say('err', `${name} refused it: ` + (st.error || 'no reason given')); return; }
+    markPosted(p, text, st.link);
+    if (st.status !== 'sent') all.rows[p] = { kind: '', text: `Buffer has it, but ${name} has not confirmed yet. Check it in a minute.`, shut: true };
+    if (src.value.trim() === text) tabDone(p);
+    drawAll(); renderProgress(); schedulePush();
+  }
+  $('allPost').addEventListener('click', async () => {
+    const to = chosen();
+    if (!state.converted || all.busy || !to.length || out.classList.contains('is-stale')) return;
+    all.busy = true;
+    await Promise.all(to.map((p) => sendTo(p, src.value.trim(), state.converted, all.pic)));
+    all.busy = false; refreshAll();
+  });
+  $('allList').addEventListener('change', drawAll);
+  $('allPic').addEventListener('change', (e) => { if (e.target.files[0]) setAllPic(e.target.files[0]); });
+  $('allPicRemove').addEventListener('click', () => setAllPic(null));
+  // Coming back from connecting an account in Buffer: look again.
+  window.addEventListener('focus', () => { if (all.checked && Date.now() - all.checked > 15000 && !(all.ready && Object.values(all.ready).every((v) => v === true))) checkReady(); });
+  checkReady();
 
   /* ---------------- cross-device sync ----------------
      One JSON room per sync code on a Cloudflare Worker (worker/worker.js).

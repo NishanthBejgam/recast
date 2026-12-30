@@ -361,23 +361,22 @@ html[data-theme="dark"] .stale { color: #ffd98a; background: #3a2c0a; border-col
 .li-head-text strong { font-size: 14px; color: #000000e6; } .li-head-text strong small { font-weight: 400; color: #00000099; font-size: 12px; }
 .li-head-text span { font-size: 12px; color: #00000099; }
 /* Posting from ReCast itself; only shown on the owner's paired devices. */
-.li-post-open { background: #fff; color: var(--li); border: 1.5px solid var(--li); }
-.li-post { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 16px 10px; padding: 10px 12px; background: #eef3f8; border-radius: 10px; color: #000000e6; }
-.li-post[hidden], .li-post [hidden] { display: none; }
-.li-pic { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; font-size: 13px; font-weight: 600; color: var(--li); cursor: pointer; }
-.li-pic input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-.li-pic:focus-within { outline: 2px solid var(--li); outline-offset: 2px; border-radius: 6px; }
-.li-pic img { width: 44px; height: 44px; object-fit: cover; border-radius: 6px; }
-.li-post .btn-text { color: #00000099; }
-.li-post-go { margin-left: auto; display: flex; gap: 6px; }
-.li-post-now { background: var(--li); color: #fff; }
-.li-post-msg { flex-basis: 100%; margin: 0; font-size: 13px; line-height: 1.4; }
-.li-post-msg[data-kind="err"] { color: #b3261e; } .li-post-msg[data-kind="ok"] { color: #0b6b3a; }
-.li-post-msg a { color: var(--li); font-weight: 600; }
-.frame-th .li-post, .frame-th .li-post-open { --li: var(--th); }
-.frame-th .li-post { background: #f3f3f3; }
-.frame-th .li-post-open { background: var(--th); color: #fff; }
-.is-paired #thOpen, .is-paired .th-copy { display: none; }
+/* Posting is done from one bar, so the other buttons on these tabs are hidden. */
+.is-paired #thOpen, .is-paired .th-copy, .is-paired .copy.li, .is-paired .copy.rd, .is-paired .rd-mode, .is-paired #rdNoteMode, .is-paired .raw-toggle { display: none; }
+.all { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-bottom: 14px; padding: 14px 16px; background: var(--m3-surface-1); border: 1px solid var(--m3-outline-var); border-radius: var(--r-md); }
+.all[hidden], .all [hidden] { display: none; }
+.all-list { flex: 1 1 260px; margin: 0; padding: 0; list-style: none; }
+.all-list li { display: flex; align-items: center; gap: 10px; min-height: 36px; font-size: 14px; }
+.all-list label { display: inline-flex; align-items: center; gap: 10px; min-width: 104px; min-height: 36px; font-weight: 600; cursor: pointer; }
+.all-list input { width: 18px; height: 18px; accent-color: var(--m3-primary); }
+.all-msg { color: var(--m3-on-surface-var); font-size: 13px; line-height: 1.4; }
+.all-msg[data-kind="err"] { color: var(--m3-error); } .all-msg[data-kind="ok"] { color: var(--m3-ok); }
+.all-msg a { color: inherit; font-weight: 600; }
+.all-go { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-left: auto; }
+.all-pic { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; font-size: 14px; font-weight: 600; color: var(--m3-primary); cursor: pointer; }
+.all-pic input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.all-pic:focus-within { outline: 2px solid var(--m3-primary); outline-offset: 2px; border-radius: 6px; }
+.all-pic img { width: 44px; height: 44px; object-fit: cover; border-radius: 6px; }
 .li-body { padding: 4px 16px 12px; font-size: 14px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; color: #000000e6; }
 .li-body .tag { color: var(--li); font-weight: 600; }
 .li-body a { color: var(--li); }

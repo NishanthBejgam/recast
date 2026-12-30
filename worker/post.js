@@ -1,11 +1,11 @@
-/* recast-post - publishes the LinkedIn and Threads versions through Buffer.
+/* recast-post - publishes the X, Threads and LinkedIn versions through Buffer.
 
    The Buffer key is a Worker secret and never reaches the browser. ReCast is a
    public site, so every call needs the pairing token kept on the owner's own
    devices; only its SHA-256 is stored here. It posts to a LinkedIn PAGE named
    PAGE_NAME and nothing else: a personal profile connected by mistake is
-   refused, so the owner's own name can never appear on a post. Threads posts go only to
-   the account named THREADS_NAME. */
+   refused, so the owner's own name can never appear on a post. Threads and X posts
+   go only to the accounts named THREADS_NAME and X_NAME. */
 
 const API = 'https://api.buffer.com';
 const UPLOADS = 'https://uploads.buffer.com/uploads';
@@ -52,38 +52,34 @@ async function gql(env, query, variables, publishing) {
 
 const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
-async function listChannels(env, service) {
+async function listChannels(env) {
   if (!env.BUFFER_API_KEY) throw new Problem('The Buffer key is not saved yet.', 503);
   const { account } = await gql(env, '{ account { organizations { id } } }');
   const found = [];
   for (const org of account.organizations) {
     const { channels } = await gql(env,
       'query($o: OrganizationId!) { channels(input: { organizationId: $o }) { id name displayName service type isDisconnected isLocked } }', { o: org.id });
-    for (const c of channels) if (c.service === service) found.push({ ...c, org: org.id });
+    for (const c of channels) found.push({ ...c, org: org.id });
   }
   return found;
 }
-const named = (c, name) => [c.name, c.displayName].some((n) => norm(n) === norm(name));
 
-async function findPage(env) {
-  const all = await listChannels(env, 'linkedin');
-  const c = all.find((x) => x.type === 'page' && named(x, env.PAGE_NAME));
-  if (!c) throw new Problem(all.some((x) => x.type !== 'page')
-    ? `Buffer has your personal LinkedIn profile, not the ${env.PAGE_NAME} page. Connect the page.`
-    : `The ${env.PAGE_NAME} page is not connected in Buffer yet.`, 503);
-  if (c.isDisconnected || c.isLocked) throw new Problem('Buffer lost its LinkedIn connection. Reconnect the page in Buffer.', 503);
-  return { id: c.id, org: c.org };
-}
-
-async function findThreads(env) {
-  const all = await listChannels(env, 'threads');
-  // The username only: a display name can be the same on two accounts.
-  const c = all.find((x) => norm(x.name) === norm(env.THREADS_NAME));
-  if (!c) throw new Problem(all.length
-    ? `Buffer has a different Threads account. Connect @${env.THREADS_NAME}.`
-    : `@${env.THREADS_NAME} is not connected in Buffer yet.`, 503);
-  if (c.isDisconnected || c.isLocked) throw new Problem('Buffer lost its Threads connection. Reconnect it in Buffer.', 503);
-  return { id: c.id, org: c.org };
+function pick(channels, to, env) {
+  const [service, label, who] = {
+    linkedin: ['linkedin', 'LinkedIn', `The ${env.PAGE_NAME} page`],
+    threads: ['threads', 'Threads', '@' + env.THREADS_NAME],
+    x: ['twitter', 'X', '@' + env.X_NAME],
+  }[to];
+  const all = channels.filter((c) => c.service === service);
+  // X and Threads match the username only: a display name can be the same on two accounts.
+  const c = to === 'linkedin'
+    ? all.find((x) => x.type === 'page' && [x.name, x.displayName].some((n) => norm(n) === norm(env.PAGE_NAME)))
+    : all.find((x) => norm(x.name) === norm(to === 'x' ? env.X_NAME : env.THREADS_NAME));
+  if (!c) throw new Problem(!all.length ? `${who} is not connected in Buffer yet.`
+    : to !== 'linkedin' ? `Buffer has a different ${label} account. Connect ${who}.`
+      : `Buffer has another LinkedIn account, not the ${env.PAGE_NAME} page. Connect the page.`, 503);
+  if (c.isDisconnected || c.isLocked) throw new Problem(`Buffer lost its ${label} connection. Reconnect it in Buffer.`, 503);
+  return c;
 }
 
 const b64 = (s) => btoa(String.fromCharCode(...new TextEncoder().encode(s)));
@@ -110,28 +106,28 @@ async function upload(env, org, file) {
 }
 
 async function publish(env, form) {
-  const threads = form.get('to') === 'threads';
+  const to = ['threads', 'x'].includes(form.get('to')) ? form.get('to') : 'linkedin';
   const pic = form.get('picture');
   const hasPic = pic && typeof pic === 'object' && pic.size;
   let parts;
-  if (threads) {
+  if (to === 'threads') {
     try { parts = JSON.parse(String(form.get('parts') || '')); } catch (e) { parts = null; }
     if (!Array.isArray(parts) || !parts.length || parts.some((t) => typeof t !== 'string' || !t.trim())) throw new Problem('There is no text to post.');
     if (parts.some((t) => [...t].length > 500)) throw new Problem('Threads allows 500 characters in each post.');
   } else {
     parts = [String(form.get('text') || '').trim()];
     if (!parts[0]) throw new Problem('There is no text to post.');
-    if (parts[0].length > 3000) throw new Problem('LinkedIn allows 3,000 characters. Shorten the post.');
+    if (to === 'linkedin' && parts[0].length > 3000) throw new Problem('LinkedIn allows 3,000 characters. Shorten the post.');
   }
 
-  const to = threads ? await findThreads(env) : await findPage(env);
+  const channel = pick(await listChannels(env), to, env);
   // The same text twice within ten minutes is a double tap or a retry, not a new post.
-  const dup = 'posted:' + (threads ? 'th:' : '') + (await sha(parts.join('\n\n')));
+  const dup = 'posted:' + (to === 'linkedin' ? '' : to + ':') + (await sha(parts.join('\n\n')));
   if (await env.RC.get(dup)) throw new Problem('This post was already sent in the last 10 minutes.', 409);
 
-  const input = { channelId: to.id, text: parts[0], schedulingType: 'automatic', mode: 'shareNow' };
-  if (hasPic) input.assets = [{ image: { id: await upload(env, to.org, pic) } }];
-  else if (!threads) {
+  const input = { channelId: channel.id, text: parts[0], schedulingType: 'automatic', mode: 'shareNow' };
+  if (hasPic) input.assets = [{ image: { id: await upload(env, channel.org, pic) } }];
+  else if (to === 'linkedin') {
     const url = parts[0].match(/https?:\/\/[^\s<>()]+/);
     if (url) input.metadata = { linkedin: { linkAttachment: { url: url[0].replace(/[.,!?;:]+$/, '') } } };
   }
@@ -163,7 +159,12 @@ export default {
 
     const path = new URL(request.url).pathname;
     try {
-      if (request.method === 'GET' && path === '/status') { await (new URL(request.url).searchParams.get('to') === 'threads' ? findThreads : findPage)(env); return json({ ready: true }); }
+      if (request.method === 'GET' && path === '/ready') {
+        // true, or the reason that place cannot be posted to.
+        const channels = await listChannels(env), ready = {};
+        for (const to of ['x', 'threads', 'linkedin']) { try { pick(channels, to, env); ready[to] = true; } catch (e) { ready[to] = e.message; } }
+        return json(ready);
+      }
       if (request.method === 'POST' && path === '/post') return json(await publish(env, await request.formData()));
       const m = path.match(/^\/post\/([\w-]+)$/);
       if (request.method === 'GET' && m) {

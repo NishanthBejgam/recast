@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=20261230f" />
+  <link rel="stylesheet" href="style.css?v=20261230g" />
   <script>
     // Theme before paint: saved choice, else system.
     (function(){try{var t=localStorage.getItem('rc.theme');if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;}catch(e){}})();
@@ -123,6 +123,20 @@
       </div>
 
       <div class="out" id="out" hidden>
+        <!-- One press for every account connected in Buffer (paired devices only) -->
+        <div class="all" id="allBar" hidden>
+          <ul class="all-list" id="allList">
+            <li data-p="x"><label><input type="checkbox" checked /><span>X</span></label><span class="all-msg" role="status"></span></li>
+            <li data-p="th"><label><input type="checkbox" checked /><span>Threads</span></label><span class="all-msg" role="status"></span></li>
+            <li data-p="li"><label><input type="checkbox" checked /><span>LinkedIn</span></label><span class="all-msg" role="status"></span></li>
+          </ul>
+          <div class="all-go">
+            <label class="all-pic"><input type="file" id="allPic" accept="image/jpeg,image/png,image/webp" /><img id="allPicImg" alt="" hidden /><span id="allPicText">Add picture</span></label>
+            <button class="btn btn-sm btn-text" id="allPicRemove" type="button" hidden>Remove</button>
+            <button class="btn btn-filled" id="allPost" type="button">Post</button>
+          </div>
+        </div>
+
         <div class="tabs" role="tablist" aria-label="Platform">
           <button class="tab" role="tab" data-p="wa" aria-selected="true">
             <span class="tab-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91S17.5 2 12.04 2m0 1.67c4.54 0 8.24 3.7 8.24 8.24 0 4.54-3.7 8.24-8.24 8.24-1.48 0-2.93-.4-4.19-1.15l-.3-.17-3.12.82.83-3.04-.2-.32a8.2 8.2 0 0 1-1.26-4.38c0-4.54 3.7-8.24 8.24-8.24M8.53 7.33c-.16 0-.43.06-.66.31-.22.25-.87.86-.87 2.07 0 1.22.89 2.39 1 2.56.14.17 1.76 2.67 4.25 3.73.59.27 1.05.42 1.41.53.59.19 1.13.16 1.56.1.48-.07 1.46-.6 1.67-1.18.21-.58.21-1.07.15-1.18-.07-.1-.23-.16-.48-.27-.25-.14-1.47-.74-1.69-.82-.23-.08-.37-.12-.56.12-.16.25-.64.81-.78.97-.15.17-.29.19-.53.07-.26-.13-1.06-.39-2-1.23-.74-.66-1.23-1.47-1.38-1.72-.12-.24-.01-.39.11-.5.11-.11.27-.29.37-.44.13-.14.17-.25.25-.41.08-.17.04-.31-.02-.43-.06-.11-.56-1.35-.77-1.84-.2-.48-.4-.42-.56-.43-.14 0-.3-.01-.47-.01"/></svg></span>
@@ -198,13 +212,7 @@
           <div class="li-head">
             <img class="li-avatar" src="yourcardjourney.png" alt="" onerror="this.style.display='none'" />
             <div class="li-head-text"><strong>YourCardJourney <small>· 1st</small></strong><span>Credit cards, gift cards &amp; deals · India</span><span class="li-time">Just now · 🌐</span></div>
-            <div class="head-copy"><button class="btn btn-sm copy li" data-copy="li" type="button">Copy for LinkedIn</button><button class="btn btn-sm li-post-open" id="liPostOpen" type="button" hidden>Post to LinkedIn</button></div>
-          </div>
-          <div class="li-post" id="liPost" hidden>
-            <label class="li-pic" id="liPicLabel"><input type="file" id="liPic" accept="image/jpeg,image/png,image/webp" /><img id="liPicImg" alt="" hidden /><span id="liPicText">Add picture</span></label>
-            <button class="btn btn-sm btn-text" id="liPicRemove" type="button" hidden>Remove</button>
-            <span class="li-post-go"><button class="btn btn-sm btn-text" id="liPostCancel" type="button">Cancel</button><button class="btn btn-sm li-post-now" id="liPostNow" type="button">Post now</button></span>
-            <p class="li-post-msg" id="liPostMsg" role="status" aria-live="polite">This goes live on the YourCardJourney page straight away.</p>
+            <div class="head-copy"><button class="btn btn-sm copy li" data-copy="li" type="button">Copy for LinkedIn</button></div>
           </div>
           <div class="li-body" id="liPreview"></div>
           <div class="li-react" aria-hidden="true"><span>👍 ❤️ 💡</span><span>12 · 3 comments</span></div>
@@ -247,13 +255,7 @@
           <div class="li-head th-head">
             <img class="li-avatar" src="yourcardjourney.png" alt="" onerror="this.style.display='none'" />
             <div class="li-head-text"><strong>ycjofficial</strong><span>Threads</span></div>
-            <div class="head-copy"><a class="btn btn-sm th-open" id="thOpen" target="_blank" rel="noopener">Open in Threads</a><button class="btn btn-sm li-post-open" id="thPostOpen" type="button" hidden>Post to Threads</button></div>
-          </div>
-          <div class="li-post" id="thPost" hidden>
-            <label class="li-pic"><input type="file" id="thPic" accept="image/jpeg,image/png,image/webp" /><img id="thPicImg" alt="" hidden /><span id="thPicText">Add picture</span></label>
-            <button class="btn btn-sm btn-text" id="thPicRemove" type="button" hidden>Remove</button>
-            <span class="li-post-go"><button class="btn btn-sm btn-text" id="thPostCancel" type="button">Cancel</button><button class="btn btn-sm li-post-now" id="thPostNow" type="button">Post now</button></span>
-            <p class="li-post-msg" id="thPostMsg" role="status" aria-live="polite">This goes live on @ycjofficial straight away. The picture goes on the first post.</p>
+            <div class="head-copy"><a class="btn btn-sm th-open" id="thOpen" target="_blank" rel="noopener">Open in Threads</a></div>
           </div>
           <div id="thPreview"></div>
           <div class="frame-foot">
@@ -300,6 +302,6 @@
 
   <div class="snack" id="snack" role="status" aria-live="polite" hidden></div>
   <script src="emphasis.js?v=20261230b"></script>
-  <script src="app.js?v=20261230j"></script>
+  <script src="app.js?v=20261230k"></script>
 </body>
 </html>
