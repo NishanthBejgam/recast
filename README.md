@@ -44,10 +44,11 @@ locked with the same progress. Backed by `worker/worker.js`, a Cloudflare Worker
 Anyone who knows the code shares the room, so pick something private. Rooms expire after
 30 days without a write. Leave the field blank to stay device-local.
 
-## Post to LinkedIn (owner only)
+## Post to LinkedIn and Threads (owner only)
 
 `worker/post.js` (Worker `recast-post`) publishes the LinkedIn version, with an optional
-picture, to the YourCardJourney page through Buffer's API. Deploy from `worker/` with
+picture, to the YourCardJourney page through Buffer's API,
+and the Threads version, whole chain included, to @ycjofficial the same way. Deploy from `worker/` with
 `npx wrangler deploy --config wrangler.post.toml`; the key is the secret `BUFFER_API_KEY`.
-The button appears only on devices that opened the private `#pair=` link once. The Worker
-stores just the hash of that token, and refuses any channel that is not the page itself.
+The buttons appear only on devices that opened the private `#pair=` link once. The Worker
+stores just the hash of that token, and refuses any channel that is not the page or that Threads account.

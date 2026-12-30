@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=20261230d" />
+  <link rel="stylesheet" href="style.css?v=20261230e" />
   <script>
     // Theme before paint: saved choice, else system.
     (function(){try{var t=localStorage.getItem('rc.theme');if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;}catch(e){}})();
@@ -247,7 +247,13 @@
           <div class="li-head th-head">
             <img class="li-avatar" src="yourcardjourney.png" alt="" onerror="this.style.display='none'" />
             <div class="li-head-text"><strong>ycjofficial</strong><span>Threads</span></div>
-            <div class="head-copy"><a class="btn btn-sm th-open" id="thOpen" target="_blank" rel="noopener">Open in Threads</a></div>
+            <div class="head-copy"><a class="btn btn-sm th-open" id="thOpen" target="_blank" rel="noopener">Open in Threads</a><button class="btn btn-sm li-post-open" id="thPostOpen" type="button" hidden>Post to Threads</button></div>
+          </div>
+          <div class="li-post" id="thPost" hidden>
+            <label class="li-pic"><input type="file" id="thPic" accept="image/jpeg,image/png,image/webp" /><img id="thPicImg" alt="" hidden /><span id="thPicText">Add picture</span></label>
+            <button class="btn btn-sm btn-text" id="thPicRemove" type="button" hidden>Remove</button>
+            <span class="li-post-go"><button class="btn btn-sm btn-text" id="thPostCancel" type="button">Cancel</button><button class="btn btn-sm li-post-now" id="thPostNow" type="button">Post now</button></span>
+            <p class="li-post-msg" id="thPostMsg" role="status" aria-live="polite">This goes live on @ycjofficial straight away. The picture goes on the first post.</p>
           </div>
           <div id="thPreview"></div>
           <div class="frame-foot">
@@ -294,6 +300,6 @@
 
   <div class="snack" id="snack" role="status" aria-live="polite" hidden></div>
   <script src="emphasis.js?v=20261230b"></script>
-  <script src="app.js?v=20261230h"></script>
+  <script src="app.js?v=20261230i"></script>
 </body>
 </html>

@@ -6,6 +6,7 @@ compatibility_date = "2026-01-01"
 
 [vars]
 PAGE_NAME = "YourCardJourney"
+THREADS_NAME = "ycjofficial"
 # SHA-256 of the pairing token on the owner's devices (the token itself is only in private/)
 PAIR_HASH = "76c040b34958de4aa5adf3ab832f5a7d19689139d6f906f3f7be28fd21c4e624"
 

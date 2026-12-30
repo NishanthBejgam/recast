@@ -395,14 +395,14 @@
     setNote('ig', r.ig);
     // LinkedIn
     $('liPreview').innerHTML = liHtml(r.li.text); $('liRaw').textContent = r.li.text;
-    setNote('li', r.li); if (li.text !== r.li.text) resetLiPost();
+    setNote('li', r.li); if (li.text !== r.li.text) li.reset();
     // Reddit
     r.rd.plain = mdToPlain(r.rd.text);
     $('rdTitle').textContent = r.rd.title; $('rdPreview').innerHTML = rdHtml(r.rd.text);
     $('rdRaw').textContent = `TITLE:\n${r.rd.title}\n\nMARKDOWN BODY:\n${r.rd.text}\n\nRICH-TEXT BODY:\n${r.rd.plain}`;
     setNote('rd', r.rd); $('rdOpen').href = redditUrl(r.rd);
     // Threads
-    renderThreads(r.th);
+    renderThreads(r.th); if (thPost.text !== r.th.text) thPost.reset();
 
     outEmpty.hidden = true; out.hidden = false; out.classList.remove('is-stale'); $('stale').hidden = true;
     document.querySelectorAll('.tab').forEach((t) => t.classList.remove('is-done'));
@@ -479,7 +479,7 @@
     state.converted = null; state.done.clear(); state.active = 'wa';
     setLocked(false); out.hidden = true; outEmpty.hidden = false; out.classList.remove('is-stale'); $('stale').hidden = true;
     PLATFORMS.forEach((k) => { $(k + 'Preview').innerHTML = ''; $(k + 'Raw').textContent = ''; $(k + 'Raw').hidden = true; });
-    $('rdTitle').textContent = ''; resetLiPost();
+    $('rdTitle').textContent = ''; li.reset(); thPost.reset();
     document.querySelectorAll('.raw-toggle').forEach((b) => { b.textContent = 'Raw'; });
     document.querySelectorAll('.tab').forEach((t) => t.classList.remove('is-done'));
     document.querySelectorAll('.copy').forEach((b) => { b.classList.remove('is-copied'); b.textContent = b.dataset.label || b.textContent; });
@@ -605,75 +605,83 @@
     if (th.parts.length === 1) thDone();
   });
 
-  /* ---------------- post to LinkedIn ----------------
+  /* ---------------- post to LinkedIn and Threads ----------------
      Only on the owner's paired devices: opening the private #pair= link once
-     stores a token, and without it the button never shows. The Worker
-     (worker/post.js) holds the Buffer key and posts as the page. */
+     stores a token, and without it the buttons never show. The Worker
+     (worker/post.js) holds the Buffer key and posts as the page or account. */
   const POST_URL = 'https://recast-post.yourcardjourney.workers.dev';
-  const li = { token: '', text: '', busy: false, sent: false, pic: null };
+  let pairToken = '';
   try {
     const m = location.hash.match(/^#pair=([\w-]{20,})$/);
     if (m) { localStorage.setItem('rc.pair', m[1]); history.replaceState(null, '', location.pathname); }
-    li.token = localStorage.getItem('rc.pair') || '';
+    pairToken = localStorage.getItem('rc.pair') || '';
   } catch (e) { /* ignore */ }
-  $('liPostOpen').hidden = !li.token;
-  const LI_READY = $('liPostMsg').textContent;
-
-  function liMsg(text, kind, link) {
-    const el = $('liPostMsg'); el.textContent = text; el.dataset.kind = kind || '';
-    if (link && /^https:\/\//.test(link)) { const a = document.createElement('a'); a.href = link; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'View post'; el.append(' ', a); }
-  }
-  function setLiPic(file) {
-    if (li.pic) URL.revokeObjectURL($('liPicImg').src);
-    li.pic = file || null;
-    $('liPicImg').hidden = $('liPicRemove').hidden = !li.pic;
-    if (li.pic) $('liPicImg').src = URL.createObjectURL(li.pic); else { $('liPicImg').removeAttribute('src'); $('liPic').value = ''; }
-    $('liPicText').textContent = li.pic ? 'Change picture' : 'Add picture';
-  }
-  function liControls() {
-    ['liPic', 'liPicRemove', 'liPostNow'].forEach((id) => { $(id).disabled = li.busy || li.sent; });
-    $('liPostCancel').disabled = li.busy; $('liPostCancel').textContent = li.sent ? 'Close' : 'Cancel';
-    $('liPostNow').textContent = li.busy ? 'Posting\u2026' : li.sent ? 'Sent \u2713' : 'Post now';
-  }
-  function resetLiPost() {
-    if (li.busy) return;
-    li.sent = false; li.text = state.converted ? state.converted.li.text : '';
-    setLiPic(null); liControls(); liMsg(LI_READY); $('liPost').hidden = true;
-  }
-  async function liCall(path, opts) {
-    const r = await fetch(POST_URL + path, { ...opts, headers: { Authorization: 'Bearer ' + li.token } });
+  async function postCall(path, opts) {
+    const r = await fetch(POST_URL + path, { ...opts, headers: { Authorization: 'Bearer ' + pairToken } });
     const j = await r.json();
     if (!r.ok) throw Object.assign(new Error(j.error || 'It could not be posted.'), { told: true, unsure: j.unsure });
     return j;
   }
-  $('liPostOpen').addEventListener('click', () => { $('liPost').hidden = !$('liPost').hidden; });
-  $('liPostCancel').addEventListener('click', () => { $('liPost').hidden = true; });
-  $('liPic').addEventListener('change', (e) => { if (e.target.files[0]) setLiPic(e.target.files[0]); });
-  $('liPicRemove').addEventListener('click', () => setLiPic(null));
-  $('liPostNow').addEventListener('click', async () => {
-    if (!state.converted || li.busy || li.sent) return;
-    if (out.classList.contains('is-stale')) { liMsg('You changed the source. Press Re-convert first.', 'err'); return; }
-    const body = new FormData(); body.append('text', state.converted.li.text); if (li.pic) body.append('picture', li.pic);
-    li.busy = true; liControls(); liMsg('Sending it to LinkedIn. Keep this page open.');
-    let sent;
-    try { sent = await liCall('/post', { method: 'POST', body }); }
-    catch (e) {
-      li.busy = false; li.sent = !e.told || !!e.unsure; liControls();
-      liMsg(li.sent ? 'No clear answer came back. Check the LinkedIn page before you post again.' : e.message, 'err');
-      return;
+  // p is the tab ('li' or 'th'), which is also the prefix of the panel's element ids.
+  function poster(p, name, place, fill) {
+    const el = (id) => $(p + id);
+    const me = { text: '', busy: false, sent: false, pic: null };
+    const ready = el('PostMsg').textContent;
+    el('PostOpen').hidden = !pairToken;
+
+    function msg(text, kind, link) {
+      const m = el('PostMsg'); m.textContent = text; m.dataset.kind = kind || '';
+      if (link && /^https:\/\//.test(link)) { const a = document.createElement('a'); a.href = link; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'View post'; m.append(' ', a); }
     }
-    // Buffer has it; wait for LinkedIn to accept it.
-    let st = sent;
-    for (let i = 0; i < 20 && st.status !== 'sent' && st.status !== 'error'; i++) {
-      await new Promise((ok) => setTimeout(ok, 3000));
-      try { st = await liCall('/post/' + sent.id); } catch (e) { /* keep waiting */ }
+    function setPic(file) {
+      if (me.pic) URL.revokeObjectURL(el('PicImg').src);
+      me.pic = file || null;
+      el('PicImg').hidden = el('PicRemove').hidden = !me.pic;
+      if (me.pic) el('PicImg').src = URL.createObjectURL(me.pic); else { el('PicImg').removeAttribute('src'); el('Pic').value = ''; }
+      el('PicText').textContent = me.pic ? 'Change picture' : 'Add picture';
     }
-    li.busy = false; li.sent = st.status !== 'error'; liControls();
-    if (st.status === 'error') { liMsg('LinkedIn refused it: ' + (st.error || 'no reason given'), 'err'); return; }
-    if (st.status !== 'sent') { liMsg('Buffer has the post, but LinkedIn has not confirmed it yet. Check the page in a minute.'); return; }
-    liMsg('Posted on the YourCardJourney page.', 'ok', st.link);
-    state.done.add('li'); document.querySelector('.tab[data-p="li"]').classList.add('is-done'); renderProgress(); schedulePush();
-  });
+    function controls() {
+      ['Pic', 'PicRemove', 'PostNow'].forEach((id) => { el(id).disabled = me.busy || me.sent; });
+      el('PostCancel').disabled = me.busy; el('PostCancel').textContent = me.sent ? 'Close' : 'Cancel';
+      el('PostNow').textContent = me.busy ? 'Posting\u2026' : me.sent ? 'Sent \u2713' : 'Post now';
+    }
+    me.reset = () => {
+      if (me.busy) return;
+      me.sent = false; me.text = state.converted ? state.converted[p].text : '';
+      setPic(null); controls(); msg(ready); el('Post').hidden = true;
+    };
+    el('PostOpen').addEventListener('click', () => { el('Post').hidden = !el('Post').hidden; });
+    el('PostCancel').addEventListener('click', () => { el('Post').hidden = true; });
+    el('Pic').addEventListener('change', (e) => { if (e.target.files[0]) setPic(e.target.files[0]); });
+    el('PicRemove').addEventListener('click', () => setPic(null));
+    el('PostNow').addEventListener('click', async () => {
+      if (!state.converted || me.busy || me.sent) return;
+      if (out.classList.contains('is-stale')) { msg('You changed the source. Press Re-convert first.', 'err'); return; }
+      const body = new FormData(); fill(body, state.converted[p]); if (me.pic) body.append('picture', me.pic);
+      me.busy = true; controls(); msg(`Sending it to ${name}. Keep this page open.`);
+      let sent;
+      try { sent = await postCall('/post', { method: 'POST', body }); }
+      catch (e) {
+        me.busy = false; me.sent = !e.told || !!e.unsure; controls();
+        msg(me.sent ? `No clear answer came back. Check ${name} before you post again.` : e.message, 'err');
+        return;
+      }
+      // Buffer has it; wait for the platform to accept it.
+      let st = sent;
+      for (let i = 0; i < 20 && st.status !== 'sent' && st.status !== 'error'; i++) {
+        await new Promise((ok) => setTimeout(ok, 3000));
+        try { st = await postCall('/post/' + sent.id); } catch (e) { /* keep waiting */ }
+      }
+      me.busy = false; me.sent = st.status !== 'error'; controls();
+      if (st.status === 'error') { msg(`${name} refused it: ` + (st.error || 'no reason given'), 'err'); return; }
+      if (st.status !== 'sent') { msg(`Buffer has the post, but ${name} has not confirmed it yet. Check it in a minute.`); return; }
+      msg(`Posted on ${place}.`, 'ok', st.link);
+      state.done.add(p); document.querySelector(`.tab[data-p="${p}"]`).classList.add('is-done'); renderProgress(); schedulePush();
+    });
+    return me;
+  }
+  const li = poster('li', 'LinkedIn', 'the YourCardJourney page', (body, r) => body.append('text', r.text));
+  const thPost = poster('th', 'Threads', '@ycjofficial', (body, r) => { body.append('to', 'threads'); body.append('parts', JSON.stringify(r.parts)); });
 
   /* ---------------- cross-device sync ----------------
      One JSON room per sync code on a Cloudflare Worker (worker/worker.js).

@@ -374,6 +374,8 @@ html[data-theme="dark"] .stale { color: #ffd98a; background: #3a2c0a; border-col
 .li-post-msg { flex-basis: 100%; margin: 0; font-size: 13px; line-height: 1.4; }
 .li-post-msg[data-kind="err"] { color: #b3261e; } .li-post-msg[data-kind="ok"] { color: #0b6b3a; }
 .li-post-msg a { color: var(--li); font-weight: 600; }
+.frame-th .li-post, .frame-th .li-post-open { --li: var(--th); }
+.frame-th .li-post { background: #f3f3f3; }
 .li-body { padding: 4px 16px 12px; font-size: 14px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; color: #000000e6; }
 .li-body .tag { color: var(--li); font-weight: 600; }
 .li-body a { color: var(--li); }
