@@ -584,7 +584,11 @@
       + `<div class="th-part-foot"><span>${many ? `Post ${i + 1} of ${th.parts.length} · ` : ''}${thLen(t)}/${TH_MAX}</span>`
       + `<button class="btn btn-sm th-copy" data-i="${i}" type="button">${many ? `Copy post ${i + 1}` : 'Copy'}</button></div></div>`).join('');
     $('thRaw').textContent = th.text; $('thCount').textContent = ''; $('thNote').textContent = th.note;
-    $('thOpen').href = 'https://www.threads.com/intent/post?text=' + encodeURIComponent(th.parts[0]);
+    // Threads turns every emoji in the link into a broken character, so a post with
+    // emojis is copied instead and pasted into an empty post.
+    th.paste = /[\p{Extended_Pictographic}\u{10000}-\u{10FFFF}\u2600-\u27BF\uFE0F]/u.test(th.parts[0]);
+    $('thOpen').href = 'https://www.threads.com/intent/post' + (th.paste ? '' : '?text=' + encodeURIComponent(th.parts[0]));
+    $('thOpen').textContent = th.paste ? 'Copy and open Threads' : 'Open in Threads';
   }
   $('thPreview').addEventListener('click', async (e) => {
     const b = e.target.closest('.th-copy'); if (!b || !state.converted) return;
@@ -594,7 +598,12 @@
     b.textContent = 'Copied ✓'; setTimeout(() => { b.textContent = label; }, 1600);
     if (i === parts.length - 1) thDone();
   });
-  $('thOpen').addEventListener('click', () => { if (state.converted && state.converted.th.parts.length === 1) thDone(); });
+  $('thOpen').addEventListener('click', () => {
+    if (!state.converted) return;
+    const th = state.converted.th;
+    if (th.paste) copyText(th.parts[0]);
+    if (th.parts.length === 1) thDone();
+  });
 
   /* ---------------- post to LinkedIn ----------------
      Only on the owner's paired devices: opening the private #pair= link once
