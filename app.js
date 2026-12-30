@@ -605,7 +605,7 @@
     if (th.parts.length === 1) thDone();
   });
 
-  /* ---------------- post to X, Threads and LinkedIn ----------------
+  /* ---------------- post to Threads and LinkedIn ----------------
      Only on the owner's paired devices: opening the private #pair= link once
      stores a token, and without it the bar never shows. The Worker
      (worker/post.js) holds the Buffer key and posts as the page or account. */
@@ -623,7 +623,8 @@
     if (!r.ok) throw Object.assign(new Error(j.error || 'It could not be posted.'), { told: true, unsure: j.unsure });
     return j;
   }
-  const PLACES = { x: ['x', 'X'], th: ['threads', 'Threads'], li: ['linkedin', 'LinkedIn'] };
+  // X is posted by hand on purpose; the Worker can also take 'x' if that changes.
+  const PLACES = { th: ['threads', 'Threads'], li: ['linkedin', 'LinkedIn'] };
   const all = { text: null, pic: null, busy: false, ready: null, checked: 0, rows: {} };
   const row = (p) => document.querySelector(`#allList li[data-p="${p}"]`);
   // What already went out for this exact text is remembered, so a refresh cannot post it twice.
@@ -668,7 +669,7 @@
   function refreshAll() {
     const text = state.converted ? src.value.trim() : null;
     if (!all.busy && text !== all.text) { all.text = text; all.rows = {}; setAllPic(null); Object.keys(PLACES).forEach((p) => { row(p).querySelector('input').checked = true; }); }
-    if (text) for (const [p, link] of Object.entries(posted())) { all.rows[p] = all.rows[p] || { kind: 'ok', text: 'Posted.', link, shut: true }; tabDone(p); }
+    if (text) for (const [p, link] of Object.entries(posted())) if (PLACES[p]) { all.rows[p] = all.rows[p] || { kind: 'ok', text: 'Posted.', link, shut: true }; tabDone(p); }
     drawAll();
   }
   async function checkReady() {
@@ -681,7 +682,7 @@
     const [to, name] = PLACES[p], body = new FormData();
     const say = (kind, t, shut) => { all.rows[p] = { kind, text: t, shut }; drawAll(); };
     body.append('to', to);
-    if (p === 'th') body.append('parts', JSON.stringify(conv.th.parts)); else body.append('text', p === 'x' ? text : conv.li.text);
+    if (p === 'th') body.append('parts', JSON.stringify(conv.th.parts)); else body.append('text', conv.li.text);
     if (pic) body.append('picture', pic);
     say('', 'Posting\u2026', true);
     let sent;
@@ -714,7 +715,7 @@
   $('allPic').addEventListener('change', (e) => { if (e.target.files[0]) setAllPic(e.target.files[0]); });
   $('allPicRemove').addEventListener('click', () => setAllPic(null));
   // Coming back from connecting an account in Buffer: look again.
-  window.addEventListener('focus', () => { if (all.checked && Date.now() - all.checked > 15000 && !(all.ready && Object.values(all.ready).every((v) => v === true))) checkReady(); });
+  window.addEventListener('focus', () => { if (all.checked && Date.now() - all.checked > 15000 && !(all.ready && Object.values(PLACES).every(([to]) => all.ready[to] === true))) checkReady(); });
   checkReady();
 
   /* ---------------- cross-device sync ----------------
