@@ -665,6 +665,8 @@
     $('allPost').textContent = all.busy ? 'Posting\u2026' : names.length ? 'Post to ' + names.join(', ').replace(/, ([^,]*)$/, ' and $1') : 'Post';
     $('allPost').disabled = all.busy || !names.length || out.classList.contains('is-stale');
     $('allPic').disabled = $('allPicRemove').disabled = all.busy;
+    $('allFill').hidden = !document.documentElement.dataset.helper;
+    $('allFill').disabled = out.classList.contains('is-stale');
   }
   function refreshAll() {
     const text = state.converted ? src.value.trim() : null;
@@ -714,6 +716,29 @@
   $('allList').addEventListener('change', drawAll);
   $('allPic').addEventListener('change', (e) => { if (e.target.files[0]) setAllPic(e.target.files[0]); });
   $('allPicRemove').addEventListener('click', () => setAllPic(null));
+  // The ReCast Helper extension fills WhatsApp Web and Reddit; the person presses Send and Post there.
+  const readPic = (f) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok({ name: f.name, data: r.result }); r.onerror = no; r.readAsDataURL(f); });
+  async function copyPic(f) {
+    // Also on the clipboard, so Ctrl+V still works if a site refuses the picture. Clipboards take PNG only.
+    const png = (async () => {
+      const bmp = await createImageBitmap(f), c = document.createElement('canvas');
+      c.width = bmp.width; c.height = bmp.height; c.getContext('2d').drawImage(bmp, 0, 0);
+      return new Promise((ok) => c.toBlob(ok, 'image/png'));
+    })();
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+  }
+  $('allFill').addEventListener('click', async () => {
+    const c = state.converted;
+    if (!c || out.classList.contains('is-stale')) return;
+    let pic = null;
+    if (all.pic) {
+      try { await copyPic(all.pic); } catch (e) { /* the helper still has the picture */ }
+      pic = await readPic(all.pic);
+    }
+    window.postMessage({ type: 'rc-fill', job: { pic, wa: { text: c.wa.text }, rd: { url: $('rdOpen').href, text: c.rd.plain, html: rdHtml(c.rd.text) } } }, location.origin);
+    tabDone('wa'); tabDone('rd'); renderProgress(); schedulePush();
+  });
+  document.addEventListener('rc-helper', drawAll);
   // Coming back from connecting an account in Buffer: look again.
   window.addEventListener('focus', () => { if (all.checked && Date.now() - all.checked > 15000 && !(all.ready && Object.values(PLACES).every(([to]) => all.ready[to] === true))) checkReady(); });
   checkReady();
