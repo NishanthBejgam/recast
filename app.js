@@ -616,6 +616,8 @@
     if (m) { localStorage.setItem('rc.pair', m[1]); history.replaceState(null, '', location.pathname); }
     pairToken = localStorage.getItem('rc.pair') || '';
   } catch (e) { /* ignore */ }
+  // With direct posting on, Threads needs one button: the open and copy ones are hidden.
+  document.body.classList.toggle('is-paired', !!pairToken);
   async function postCall(path, opts) {
     const r = await fetch(POST_URL + path, { ...opts, headers: { Authorization: 'Bearer ' + pairToken } });
     const j = await r.json();
