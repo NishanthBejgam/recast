@@ -65,7 +65,7 @@ export default {
         src: String(body.src || '').slice(0, MAX_BYTES / 2),
         locked: !!body.locked,
         converted: !!body.converted,
-        done: Array.isArray(body.done) ? body.done.filter((d) => ['wa', 'ig', 'li', 'rd'].includes(d)) : [],
+        done: Array.isArray(body.done) ? body.done.filter((d) => ['wa', 'ig', 'li', 'rd', 'th'].includes(d)) : [],
         device: String(body.device || '').slice(0, 40),
       };
       await env.RC.put(key, JSON.stringify(next), { expirationTtl: TTL });

@@ -4,17 +4,17 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>ReCast — write once for X, post everywhere</title>
-  <meta name="description" content="Paste your X post, get WhatsApp, Instagram, LinkedIn and Reddit versions — formatted the way each platform expects. Free, private, runs in your browser." />
+  <meta name="description" content="Paste your X post, get WhatsApp, Instagram, LinkedIn, Reddit and Threads versions — formatted the way each platform expects. Free, private, runs in your browser." />
   <link rel="canonical" href="https://recast.yourcardjourney.store/" />
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
   <meta name="theme-color" content="#6b38c9" />
   <meta property="og:title" content="ReCast — one post, every channel" />
-  <meta property="og:description" content="Turn an X post into WhatsApp, Instagram, LinkedIn and Reddit versions in one click." />
+  <meta property="og:description" content="Turn an X post into WhatsApp, Instagram, LinkedIn, Reddit and Threads versions in one click." />
   <meta property="og:url" content="https://recast.yourcardjourney.store/" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=20261230c" />
+  <link rel="stylesheet" href="style.css?v=20261230d" />
   <script>
     // Theme before paint: saved choice, else system.
     (function(){try{var t=localStorage.getItem('rc.theme');if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;}catch(e){}})();
@@ -41,7 +41,7 @@
         </span>
       </a>
       <div class="topbar-actions">
-        <span class="progress" id="progress" hidden><span class="progress-dots" id="progressDots"></span><span id="progressText">0 of 4 posted</span></span>
+        <span class="progress" id="progress" hidden><span class="progress-dots" id="progressDots"></span><span id="progressText">0 of 5 posted</span></span>
         <button class="sync-pill" id="syncPill" type="button" hidden title="Cross-device sync — click to change the sync code">
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19a4.5 4.5 0 0 0 .4-9A7 7 0 0 0 4.3 12.5 3.5 3.5 0 0 0 6 19z"/></svg>
           <span id="syncText">Synced</span>
@@ -116,7 +116,7 @@
     <section class="pane pane-out" id="paneOut" aria-label="Converted versions">
       <div class="out-empty" id="outEmpty">
         <div class="out-empty-art" aria-hidden="true">
-          <span class="chip-ico wa"></span><span class="chip-ico ig"></span><span class="chip-ico li"></span><span class="chip-ico rd"></span>
+          <span class="chip-ico wa"></span><span class="chip-ico ig"></span><span class="chip-ico li"></span><span class="chip-ico rd"></span><span class="chip-ico th"></span>
         </div>
         <h2>Your recasts land here</h2>
         <p>Write on the left, press <strong>Convert</strong>. Each tab shows how the post reads on that platform, with a one-tap copy.</p>
@@ -139,6 +139,10 @@
           <button class="tab" role="tab" data-p="rd" aria-selected="false">
             <span class="tab-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12 0A12 12 0 1 0 12 24 12 12 0 0 0 12 0zm5.01 4.74c.69 0 1.25.56 1.25 1.25a1.25 1.25 0 0 1-2.5.06l-2.6-.55-.8 3.75c1.83.07 3.48.63 4.68 1.49.31-.32.74-.51 1.21-.51.98 0 1.77.79 1.77 1.77 0 .72-.44 1.34-1.05 1.62.03.17.05.34.05.52 0 2.7-3.13 4.88-7 4.88s-7-2.18-7-4.88c0-.18.02-.35.05-.52a1.77 1.77 0 0 1 .72-3.39c.47 0 .9.19 1.21.51 1.22-.88 2.9-1.44 4.77-1.5l.9-4.2c.02-.1.11-.15.2-.13l2.94.62c.21-.42.65-.71 1.15-.71zM9.25 12a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5zm5.5 0a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5zm-5.47 3.99a.3.3 0 0 0-.21.09.3.3 0 0 0 0 .42c.73.73 2.16.79 2.58.79.42 0 1.85-.05 2.58-.79a.3.3 0 0 0 .01-.42.3.3 0 0 0-.42 0c-.46.46-1.45.63-2.16.63-.71 0-1.7-.17-2.16-.63a.3.3 0 0 0-.22-.09z"/></svg></span>
             <span class="tab-name">Reddit</span><span class="tab-done" aria-hidden="true">✓</span>
+          </button>
+          <button class="tab" role="tab" data-p="th" aria-selected="false">
+            <span class="tab-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/></svg></span>
+            <span class="tab-name">Threads</span><span class="tab-done" aria-hidden="true">✓</span>
           </button>
         </div>
 
@@ -237,6 +241,23 @@
           </div>
           <pre class="raw" id="rdRaw" hidden></pre>
         </div>
+
+        <!-- Threads -->
+        <div class="frame frame-th" data-p="th" role="tabpanel" hidden>
+          <div class="li-head th-head">
+            <img class="li-avatar" src="yourcardjourney.png" alt="" onerror="this.style.display='none'" />
+            <div class="li-head-text"><strong>yourcardjourney</strong><span>Threads</span></div>
+            <div class="head-copy"><a class="btn btn-sm th-open" id="thOpen" target="_blank" rel="noopener">Open in Threads</a></div>
+          </div>
+          <div id="thPreview"></div>
+          <div class="frame-foot">
+            <div class="frame-note"><span class="count" id="thCount"></span> <span class="note-text" id="thNote"></span></div>
+            <div class="frame-actions">
+              <button class="btn btn-sm btn-text raw-toggle" data-raw="th" type="button">Raw</button>
+            </div>
+          </div>
+          <pre class="raw" id="thRaw" hidden></pre>
+        </div>
       </div>
     </section>
   </main>
@@ -273,6 +294,6 @@
 
   <div class="snack" id="snack" role="status" aria-live="polite" hidden></div>
   <script src="emphasis.js?v=20261230b"></script>
-  <script src="app.js?v=20261230f"></script>
+  <script src="app.js?v=20261230g"></script>
 </body>
 </html>

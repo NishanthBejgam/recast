@@ -1,4 +1,4 @@
-/* ReCast — one X post in, four platform-native versions out.
+/* ReCast — one X post in, five platform-native versions out.
    Everything is deterministic and runs in the browser: no model, no upload.
 
    The parser reads the post the way a deal post is usually written — headline
@@ -6,7 +6,8 @@
    and each platform writer decides what that structure should look like there:
    WhatsApp gets *bold* and ```code```, Instagram loses the links and gains a
    hashtag block below the fold, LinkedIn gets a bold hook and five tags at
-   most, Reddit gets a title and a Markdown table. */
+   most, Reddit gets a title and a Markdown table, Threads gets plain text cut
+   into posts of 500 characters. */
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
@@ -221,6 +222,54 @@
     return { text: tidy(out), title, note: notes.join(' · '), limit: 40000 };
   }
 
+  /* Threads: 500 characters a post, one topic tag, no bold. Longer posts become a
+     chain, cut between paragraphs, then lines, then sentences, then words, so a
+     link is never broken. Threads counts an emoji by its bytes. */
+  const TH_MAX = 500;
+  const thLen = (s) => [...s].reduce((n, c) => n + (/\p{Extended_Pictographic}/u.test(c) ? new TextEncoder().encode(c).length : 1), 0);
+  function thSplit(text, max) {
+    const cuts = [['\n\n', /\n{2,}/], ['\n', /\n/], [' ', /(?<=[.!?])\s+/], [' ', /\s+/]];
+    const pack = (s, level) => {
+      if (thLen(s) <= max) return [s];
+      if (level === cuts.length) { const c = [...s], a = []; while (c.length) a.push(c.splice(0, 120).join('')); return a; }
+      const [glue, rx] = cuts[level];
+      const parts = [];
+      let cur = '';
+      for (const piece of s.split(rx).filter(Boolean)) {
+        if (cur && thLen(cur + glue + piece) <= max) { cur += glue + piece; continue; }
+        if (cur) parts.push(cur);
+        const sub = pack(piece, level + 1);
+        parts.push(...sub.slice(0, -1)); cur = sub[sub.length - 1];
+      }
+      if (cur) parts.push(cur);
+      return parts;
+    };
+    return pack(text, 0);
+  }
+  function toThreads(p) {
+    const plain = (s) => unstar(demention(detag(s)));
+    const out = [];
+    if (p.headline) out.push(plain(stripTrailingTags(p.headline)));
+    if (p.body.length) out.push('');
+    for (const it of p.body) {
+      if (it.t === 'blank') out.push('');
+      else if (it.t === 'tags') continue;
+      else if (it.t === 'url') out.push(it.url);
+      else if (it.t === 'kv') out.push(`${it.key}: ${plain(it.val)}`);
+      else if (it.t === 'bullet') out.push(`${/^[\d.)]+$/.test(it.glyph) || HAS_EMOJI.test(it.glyph) ? it.glyph : '•'} ${plain(it.text)}`);
+      else out.push(plain(it.text));
+    }
+    // Only the first tag of a Threads post counts. An #ad label must stay on the first post.
+    const ad = p.tags.some((t) => /^ad$/i.test(t));
+    const tag = ad ? 'ad' : p.tags[0];
+    const text = tidy(out);
+    let parts = thSplit(text, TH_MAX);
+    const foot = tag && !(ad && /(^|\s)#ad\b/i.test(parts[0])) ? `\n\n#${tag}` : '';
+    if (foot && thLen(parts[0] + foot) > TH_MAX) parts = thSplit(text, TH_MAX - thLen(foot));
+    parts[0] += foot;
+    return { parts, text: parts.join('\n\n———\n\n'), note: parts.length > 1 ? `${parts.length} posts in a chain` : '' };
+  }
+
   const tagList = (s) => (s || '').split(/[\s,]+/).map((t) => t.replace(/^#/, '')).filter(Boolean);
   function tidy(lines) { return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim(); }
   const uniBold = RCEmph.uniBold;
@@ -302,8 +351,8 @@
   /* ---------------- state + DOM ---------------- */
   const src = $('src'), convertBtn = $('convertBtn'), paneX = $('paneX'), out = $('out'), outEmpty = $('outEmpty');
   const state = { converted: null, locked: false, done: new Set(), active: 'wa', rdMode: 'plain' };
-  const PLATFORMS = ['wa', 'ig', 'li', 'rd'];
-  const NAMES = { wa: 'WhatsApp', ig: 'Instagram', li: 'LinkedIn', rd: 'Reddit' };
+  const PLATFORMS = ['wa', 'ig', 'li', 'rd', 'th'];
+  const NAMES = { wa: 'WhatsApp', ig: 'Instagram', li: 'LinkedIn', rd: 'Reddit', th: 'Threads' };
 
   try { src.value = localStorage.getItem('rc.draft') || ''; } catch (e) { /* ignore */ }
   // Reddit defaults everyone to the rich-text editor, which shows pasted ** literally.
@@ -336,7 +385,7 @@
   function convert(quiet) {
     const p = parse(src.value);
     if (!p.raw) return;
-    const r = { wa: toWhatsApp(p), ig: toInstagram(p), li: toLinkedIn(p), rd: toReddit(p) };
+    const r = { wa: toWhatsApp(p), ig: toInstagram(p), li: toLinkedIn(p), rd: toReddit(p), th: toThreads(p) };
     state.converted = r; state.done.clear();
     // WhatsApp
     $('waPreview').innerHTML = waHtml(r.wa.text); $('waRaw').textContent = r.wa.text;
@@ -352,6 +401,8 @@
     $('rdTitle').textContent = r.rd.title; $('rdPreview').innerHTML = rdHtml(r.rd.text);
     $('rdRaw').textContent = `TITLE:\n${r.rd.title}\n\nMARKDOWN BODY:\n${r.rd.text}\n\nRICH-TEXT BODY:\n${r.rd.plain}`;
     setNote('rd', r.rd); $('rdOpen').href = redditUrl(r.rd);
+    // Threads
+    renderThreads(r.th);
 
     outEmpty.hidden = true; out.hidden = false; out.classList.remove('is-stale'); $('stale').hidden = true;
     document.querySelectorAll('.tab').forEach((t) => t.classList.remove('is-done'));
@@ -372,8 +423,8 @@
   function renderProgress() {
     const pr = $('progress'); pr.hidden = !state.converted;
     $('progressDots').innerHTML = PLATFORMS.map((p) => `<i class="${p}${state.done.has(p) ? ' on' : ''}"></i>`).join('');
-    $('progressText').textContent = state.done.size === 4 ? 'All 4 posted 🎉' : `${state.done.size} of 4 posted`;
-    pr.classList.toggle('all', state.done.size === 4);
+    $('progressText').textContent = state.done.size === PLATFORMS.length ? `All ${PLATFORMS.length} posted 🎉` : `${state.done.size} of ${PLATFORMS.length} posted`;
+    pr.classList.toggle('all', state.done.size === PLATFORMS.length);
   }
   function showTab(p) {
     state.active = p;
@@ -427,7 +478,7 @@
   function clearOutputs() {
     state.converted = null; state.done.clear(); state.active = 'wa';
     setLocked(false); out.hidden = true; outEmpty.hidden = false; out.classList.remove('is-stale'); $('stale').hidden = true;
-    ['wa', 'ig', 'li', 'rd'].forEach((k) => { $(k + 'Preview').innerHTML = ''; $(k + 'Raw').textContent = ''; $(k + 'Raw').hidden = true; });
+    PLATFORMS.forEach((k) => { $(k + 'Preview').innerHTML = ''; $(k + 'Raw').textContent = ''; $(k + 'Raw').hidden = true; });
     $('rdTitle').textContent = ''; resetLiPost();
     document.querySelectorAll('.raw-toggle').forEach((b) => { b.textContent = 'Raw'; });
     document.querySelectorAll('.tab').forEach((t) => t.classList.remove('is-done'));
@@ -442,7 +493,7 @@
   }
   $('resetBtn').addEventListener('click', () => {
     if (!src.value.trim() && !state.converted) { snack('Already empty'); return; }
-    if (confirm('Master reset? This clears the post, all four versions and the posted progress.')) masterReset();
+    if (confirm('Master reset? This clears the post, all five versions and the posted progress.')) masterReset();
   });
   $('pasteBtn').addEventListener('click', async () => {
     try { const t = await navigator.clipboard.readText(); if (t) { src.value = t; src.dispatchEvent(new Event('input')); } }
@@ -481,7 +532,7 @@
   });
   document.addEventListener('keydown', (e) => {
     if (e.target === src || !state.converted) return;
-    const i = ['1', '2', '3', '4'].indexOf(e.key); if (i >= 0 && !e.ctrlKey && !e.metaKey && !e.altKey) showTab(PLATFORMS[i]);
+    const i = ['1', '2', '3', '4', '5'].indexOf(e.key); if (i >= 0 && !e.ctrlKey && !e.metaKey && !e.altKey) showTab(PLATFORMS[i]);
   });
 
   // Theme
@@ -522,6 +573,28 @@
     if (!$('rdOpen').href.includes('&text=')) copyRich(rdHtml(state.converted.rd.text), state.converted.rd.plain);
     state.done.add('rd'); document.querySelector('.tab[data-p="rd"]').classList.add('is-done'); renderProgress(); schedulePush();
   });
+
+  /* ---------------- Threads ----------------
+     Threads' own post page takes the first post from the link. The rest of a
+     chain is copied one by one, so each part has its own Copy button. */
+  function thDone() { state.done.add('th'); document.querySelector('.tab[data-p="th"]').classList.add('is-done'); renderProgress(); schedulePush(); }
+  function renderThreads(th) {
+    const many = th.parts.length > 1;
+    $('thPreview').innerHTML = th.parts.map((t, i) => `<div class="th-part"><div class="th-text">${linkify(tagHtml(esc(t)))}</div>`
+      + `<div class="th-part-foot"><span>${many ? `Post ${i + 1} of ${th.parts.length} · ` : ''}${thLen(t)}/${TH_MAX}</span>`
+      + `<button class="btn btn-sm th-copy" data-i="${i}" type="button">${many ? `Copy post ${i + 1}` : 'Copy'}</button></div></div>`).join('');
+    $('thRaw').textContent = th.text; $('thCount').textContent = ''; $('thNote').textContent = th.note;
+    $('thOpen').href = 'https://www.threads.com/intent/post?text=' + encodeURIComponent(th.parts[0]);
+  }
+  $('thPreview').addEventListener('click', async (e) => {
+    const b = e.target.closest('.th-copy'); if (!b || !state.converted) return;
+    const parts = state.converted.th.parts, i = Number(b.dataset.i), label = b.textContent;
+    if (label === 'Copied ✓') return;
+    if (!(await copyText(parts[i]))) { snack('Copy failed — use the Raw view and select it'); return; }
+    b.textContent = 'Copied ✓'; setTimeout(() => { b.textContent = label; }, 1600);
+    if (i === parts.length - 1) thDone();
+  });
+  $('thOpen').addEventListener('click', () => { if (state.converted && state.converted.th.parts.length === 1) thDone(); });
 
   /* ---------------- post to LinkedIn ----------------
      Only on the owner's paired devices: opening the private #pair= link once
