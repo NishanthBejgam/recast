@@ -261,15 +261,14 @@
       else if (it.t === 'bullet') out.push(`${/^[\d.)]+$/.test(it.glyph) || HAS_EMOJI.test(it.glyph) ? it.glyph : '•'} ${plain(it.text)}`);
       else out.push(plain(it.text));
     }
-    // Only the first tag of a Threads post counts. An #ad label must stay on the first post.
+    // The topic (topics.js) does the job of a hashtag here, so only an #ad label stays in the text.
     const ad = p.tags.some((t) => /^ad$/i.test(t));
-    const tag = ad ? 'ad' : p.tags[0];
     const text = tidy(out);
     let parts = thSplit(text, TH_MAX);
-    const foot = tag && !(ad && /(^|\s)#ad\b/i.test(parts[0])) ? `\n\n#${tag}` : '';
+    const foot = ad && !/(^|\s)#ad\b/i.test(parts[0]) ? '\n\n#ad' : '';
     if (foot && thLen(parts[0] + foot) > TH_MAX) parts = thSplit(text, TH_MAX - thLen(foot));
     parts[0] += foot;
-    return { parts, text: parts.join('\n\n———\n\n'), note: parts.length > 1 ? `${parts.length} posts in a chain` : '' };
+    return { parts, topic: RCTopics.choose(p.headline, p.raw), text: parts.join('\n\n———\n\n'), note: parts.length > 1 ? `${parts.length} posts in a chain` : '' };
   }
 
   const tagList = (s) => (s || '').split(/[\s,]+/).map((t) => t.replace(/^#/, '')).filter(Boolean);
@@ -580,7 +579,17 @@
      Threads' own post page takes the first post from the link. The rest of a
      chain is copied one by one, so each part has its own Copy button. */
   function thDone() { state.done.add('th'); document.querySelector('.tab[data-p="th"]').classList.add('is-done'); renderProgress(); schedulePush(); }
+  // A topic changed by hand is kept for that text, also when the page converts it again.
+  const topicPick = { text: null, name: '' };
+  $('thTopic').innerHTML = RCTopics.names.map((n) => `<option>${n}</option>`).join('') + '<option value="">No topic</option>';
+  $('thTopic').addEventListener('change', () => {
+    if (!state.converted) return;
+    Object.assign(topicPick, { text: src.value.trim(), name: $('thTopic').value });
+    state.converted.th.topic = topicPick.name; drawAll();
+  });
   function renderThreads(th) {
+    if (topicPick.text === src.value.trim()) th.topic = topicPick.name;
+    $('thTopic').value = th.topic;
     const many = th.parts.length > 1;
     $('thPreview').innerHTML = th.parts.map((t, i) => `<div class="th-part"><div class="th-text">${linkify(tagHtml(esc(t)))}</div>`
       + `<div class="th-part-foot"><span>${many ? `Post ${i + 1} of ${th.parts.length} · ` : ''}${thLen(t)}/${TH_MAX}</span>`
@@ -666,7 +675,8 @@
       const box = row(p).querySelector('input'), m = row(p).querySelector('.all-msg');
       box.disabled = !!r.shut || can !== true;
       m.dataset.kind = r.kind || '';
-      m.textContent = r.text || (can === true ? '' : can || (all.failed ? 'Could not reach the posting service. Refresh the page.' : 'Checking\u2026'));
+      const topic = p === 'th' && state.converted ? state.converted.th.topic : '';
+      m.textContent = r.text || (can === true ? (topic && 'Topic: ' + topic) : can || (all.failed ? 'Could not reach the posting service. Refresh the page.' : 'Checking\u2026'));
       if (r.link && /^https:\/\//.test(r.link)) { const a = document.createElement('a'); a.href = r.link; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'View post'; m.append(' ', a); }
     }
     for (const p of Object.keys(FILLS)) {
@@ -694,7 +704,7 @@
     const [to, name] = PLACES[p], body = new FormData();
     const say = (kind, t, shut) => { all.rows[p] = { kind, text: t, shut }; drawAll(); };
     body.append('to', to);
-    if (p === 'th') body.append('parts', JSON.stringify(conv.th.parts)); else body.append('text', conv.li.text);
+    if (p === 'th') { body.append('parts', JSON.stringify(conv.th.parts)); body.append('topic', conv.th.topic); } else body.append('text', conv.li.text);
     if (pic) body.append('picture', pic);
     say('', 'Posting\u2026', true);
     let sent;

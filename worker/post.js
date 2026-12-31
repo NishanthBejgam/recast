@@ -109,8 +109,11 @@ async function publish(env, form) {
   const to = ['threads', 'x'].includes(form.get('to')) ? form.get('to') : 'linkedin';
   const pic = form.get('picture');
   const hasPic = pic && typeof pic === 'object' && pic.size;
-  let parts;
+  let parts, topic = '';
   if (to === 'threads') {
+    // Buffer's limits for a Threads topic: 50 characters, no & or full stop.
+    topic = String(form.get('topic') || '').trim();
+    if (topic.length > 50 || /[&.]/.test(topic)) throw new Problem('Threads does not allow that topic name.');
     try { parts = JSON.parse(String(form.get('parts') || '')); } catch (e) { parts = null; }
     if (!Array.isArray(parts) || !parts.length || parts.some((t) => typeof t !== 'string' || !t.trim())) throw new Problem('There is no text to post.');
     if (parts.some((t) => [...t].length > 500)) throw new Problem('Threads allows 500 characters in each post.');
@@ -133,6 +136,7 @@ async function publish(env, form) {
   }
   // Buffer publishes a chain from this list, first post included. The picture goes on the first post.
   if (parts.length > 1) input.metadata = { threads: { thread: parts.map((text, i) => ({ text, assets: i ? [] : input.assets || [] })) } };
+  if (topic) input.metadata = { threads: { ...input.metadata?.threads, topic } };
 
   await env.RC.put(dup, '1', { expirationTtl: 600 });
   try {

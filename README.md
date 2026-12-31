@@ -17,7 +17,7 @@ settings live in `localStorage` on your own device.
 | Instagram | No links (replaced with "🔗 Link in bio"), `Label ➜ value`, `✔️` bullets, sign-off, then `. . .` and up to 30 hashtags (yours + defaults) |
 | LinkedIn  | 𝗨𝗻𝗶𝗰𝗼𝗱𝗲-𝗯𝗼𝗹𝗱 hook line, `→` bullets, links kept, sign-off, at most 5 hashtags |
 | Reddit    | Separate **title** (emoji and tags stripped) and Markdown **body**: `Label: value` runs become a table, `**bold**` figures, `` `CODE` ``, no hashtags, no sign-off |
-| Threads   | Plain text cut into posts of up to 500 characters, links kept, one topic tag on the first post |
+| Threads   | Plain text cut into posts of up to 500 characters, links kept, one topic picked by `topics.js` (Credit Cards India, Travel Threads, Points and miles or Personal Finance India) |
 
 The parser recognises: the first line as the headline, `Label: value` lines,
 bullet lines (`-`, `•`, `✅`, `1.` …), bare link lines, hashtag-only lines,

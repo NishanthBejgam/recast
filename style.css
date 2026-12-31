@@ -403,6 +403,7 @@ html[data-theme="dark"] .stale { color: #ffd98a; background: #3a2c0a; border-col
 .rd-body code { font-family: var(--mono); font-size: 12.5px; background: #f6f7f8; padding: 1px 4px; border-radius: 3px; }
 .rd-body a { color: #0079d3; }
 .th-head { border-top-color: var(--th); }
+.th-topic { max-width: 100%; padding: 2px 4px; border: 0; border-radius: 6px; background: #f1f1f1; color: #000000e6; font: inherit; font-weight: 600; cursor: pointer; }
 .th-open { background: var(--th); color: #fff; text-decoration: none; box-shadow: var(--shadow-1); }
 .th-part { padding: 4px 16px 12px; color: #000000e6; }
 .th-part + .th-part { border-top: 1px solid #e5e5e5; padding-top: 12px; }
