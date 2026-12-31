@@ -14,17 +14,19 @@
 
   /* ---------------- settings ---------------- */
   const DEFAULTS = {
-    waFoot: '_Shared by YourCardJourney_',
+    waFoot: '',
     igFoot: 'Follow @yourcardjourney for daily card deals',
     igLink: '🔗 Link in bio',
     igTags: '#YourCardJourney #CreditCards #Deals #Offers #India #Cashback #SaveMoney',
     liFoot: 'Follow YourCardJourney for more.',
     liTags: '#CreditCards #PersonalFinance #Deals',
   };
+  // The "Shared by YourCardJourney" line is never wanted, from saved settings or from the post itself.
+  const noCredit = (t) => t.replace(/^[^\p{L}\p{N}\n]*shared by[^\p{L}\p{N}\n]*YourCardJourney[^\p{L}\p{N}\n]*$/gimu, '');
   let settings = { ...DEFAULTS };
   try { Object.assign(settings, JSON.parse(localStorage.getItem('rc.settings') || '{}')); } catch (e) { /* ignore */ }
   // The old default sign-off carried a Reddit line; drop it from settings saved with it.
-  ['waFoot', 'igFoot', 'liFoot'].forEach((k) => { settings[k] = String(settings[k] || '').replace(/Have questions! Discuss here,?\s*https:\/\/www\.reddit\.com\/r\/YCJOfficial\/?\s*/gi, '').trim(); });
+  ['waFoot', 'igFoot', 'liFoot'].forEach((k) => { settings[k] = noCredit(String(settings[k] || '')).replace(/Have questions! Discuss here,?\s*https:\/\/www\.reddit\.com\/r\/YCJOfficial\/?\s*/gi, '').trim(); });
 
   /* ---------------- regexes ---------------- */
   const RX = {
@@ -62,7 +64,7 @@
   }
 
   function parse(text) {
-    const raw = text.replace(/\r/g, '').replace(/\[(#[\p{L}\p{N}_]+)\]\([^()\s]*\)/gu, '$1').replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim()
+    const raw = noCredit(text.replace(/\r/g, '')).replace(/\[(#[\p{L}\p{N}_]+)\]\([^()\s]*\)/gu, '$1').replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim()
       .split('\n').map(fullLinks).join('\n');
     const lines = raw.split('\n');
     const items = [];
