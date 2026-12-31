@@ -625,6 +625,9 @@
   }
   // X is posted by hand on purpose; the Worker can also take 'x' if that changes.
   const PLACES = { th: ['threads', 'Threads'], li: ['linkedin', 'LinkedIn'] };
+  // Filled by the ReCast Helper extension; the person presses Send and Post there.
+  const FILLS = { wa: 'Press Send in WhatsApp.', rd: 'Press Post in Reddit.' };
+  const helper = () => document.documentElement.dataset.helper;
   const all = { text: null, pic: null, busy: false, ready: null, checked: 0, rows: {} };
   const row = (p) => document.querySelector(`#allList li[data-p="${p}"]`);
   // What already went out for this exact text is remembered, so a refresh cannot post it twice.
@@ -634,6 +637,9 @@
   }
   function markPosted(p, text, link) {
     all.rows[p] = { kind: 'ok', text: 'Posted.', link, shut: true };
+    remember(p, text, link);
+  }
+  function remember(p, text, link) {
     try {
       const o = JSON.parse(localStorage.getItem('rc.posted')), links = o && o.text === text ? o.links : {};
       localStorage.setItem('rc.posted', JSON.stringify({ text, links: { ...links, [p]: link || '' } }));
@@ -650,7 +656,7 @@
     if (all.pic) $('allPicImg').src = URL.createObjectURL(all.pic); else { $('allPicImg').removeAttribute('src'); $('allPic').value = ''; }
     $('allPicText').textContent = all.pic ? 'Change picture' : 'Add picture';
   }
-  const chosen = () => Object.keys(PLACES).filter((p) => { const b = row(p).querySelector('input'); return b.checked && !b.disabled; });
+  const ticked = (group) => Object.keys(group).filter((p) => { const b = row(p).querySelector('input'); return b.checked && !b.disabled && !row(p).hidden; });
   function drawAll() {
     $('allBar').hidden = !pairToken || !state.converted;
     for (const p of Object.keys(PLACES)) {
@@ -661,16 +667,18 @@
       m.textContent = r.text || (can === true ? '' : can || (all.failed ? 'Could not reach the posting service. Refresh the page.' : 'Checking\u2026'));
       if (r.link && /^https:\/\//.test(r.link)) { const a = document.createElement('a'); a.href = r.link; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'View post'; m.append(' ', a); }
     }
-    const names = chosen().map((p) => PLACES[p][1]);
-    $('allPost').textContent = all.busy ? 'Posting\u2026' : names.length ? 'Post to ' + names.join(', ').replace(/, ([^,]*)$/, ' and $1') : 'Post';
-    $('allPost').disabled = all.busy || !names.length || out.classList.contains('is-stale');
+    for (const p of Object.keys(FILLS)) {
+      const r = all.rows[p] || {}, m = row(p).querySelector('.all-msg');
+      row(p).hidden = !helper();
+      m.dataset.kind = r.kind || ''; m.textContent = r.text || '';
+    }
+    $('allPost').textContent = all.busy ? 'Posting\u2026' : 'Post';
+    $('allPost').disabled = all.busy || !(ticked(PLACES).length + ticked(FILLS).length) || out.classList.contains('is-stale');
     $('allPic').disabled = $('allPicRemove').disabled = all.busy;
-    $('allFill').hidden = !document.documentElement.dataset.helper;
-    $('allFill').disabled = out.classList.contains('is-stale');
   }
   function refreshAll() {
     const text = state.converted ? src.value.trim() : null;
-    if (!all.busy && text !== all.text) { all.text = text; all.rows = {}; setAllPic(null); Object.keys(PLACES).forEach((p) => { row(p).querySelector('input').checked = true; }); }
+    if (!all.busy && text !== all.text) { all.text = text; all.rows = {}; setAllPic(null); Object.keys({ ...PLACES, ...FILLS }).forEach((p) => { row(p).querySelector('input').checked = !(FILLS[p] && p in posted()); }); }
     if (text) for (const [p, link] of Object.entries(posted())) if (PLACES[p]) { all.rows[p] = all.rows[p] || { kind: 'ok', text: 'Posted.', link, shut: true }; tabDone(p); }
     drawAll();
   }
@@ -707,16 +715,15 @@
     drawAll(); renderProgress(); schedulePush();
   }
   $('allPost').addEventListener('click', async () => {
-    const to = chosen();
-    if (!state.converted || all.busy || !to.length || out.classList.contains('is-stale')) return;
-    all.busy = true;
-    await Promise.all(to.map((p) => sendTo(p, src.value.trim(), state.converted, all.pic)));
+    const to = ticked(PLACES), fills = ticked(FILLS), text = src.value.trim(), conv = state.converted;
+    if (!conv || all.busy || !(to.length + fills.length) || out.classList.contains('is-stale')) return;
+    all.busy = true; drawAll();
+    await Promise.all([fills.length && fillIn(fills, text, conv, all.pic), ...to.map((p) => sendTo(p, text, conv, all.pic))]);
     all.busy = false; refreshAll();
   });
   $('allList').addEventListener('change', drawAll);
   $('allPic').addEventListener('change', (e) => { if (e.target.files[0]) setAllPic(e.target.files[0]); });
   $('allPicRemove').addEventListener('click', () => setAllPic(null));
-  // The ReCast Helper extension fills WhatsApp Web and Reddit; the person presses Send and Post there.
   const readPic = (f) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok({ name: f.name, data: r.result }); r.onerror = no; r.readAsDataURL(f); });
   async function copyPic(f) {
     // Also on the clipboard, so Ctrl+V still works if a site refuses the picture. Clipboards take PNG only.
@@ -727,17 +734,22 @@
     })();
     await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
   }
-  $('allFill').addEventListener('click', async () => {
-    const c = state.converted;
-    if (!c || out.classList.contains('is-stale')) return;
-    let pic = null;
-    if (all.pic) {
-      try { await copyPic(all.pic); } catch (e) { /* the helper still has the picture */ }
-      pic = await readPic(all.pic);
+  async function fillIn(fills, text, c, file) {
+    const say = (kind, t) => { fills.forEach((p) => { all.rows[p] = { kind, text: t || FILLS[p] }; }); drawAll(); };
+    // Helpers up to 0.1.3 always fill both.
+    if (fills.length < 2 && /^0\.1\.[0-3]$/.test(helper())) { say('err', 'Reload ReCast Helper on the Chrome extensions page, then refresh this page.'); return; }
+    const job = { pic: null }, url = $('rdOpen').href;
+    if (file) {
+      try { await copyPic(file); } catch (e) { /* the helper still has the picture */ }
+      try { job.pic = await readPic(file); } catch (e) { say('err', 'The picture could not be read. Choose it again.'); return; }
     }
-    window.postMessage({ type: 'rc-fill', job: { pic, wa: { text: c.wa.text }, rd: { url: $('rdOpen').href, text: c.rd.plain, html: rdHtml(c.rd.text) } } }, location.origin);
-    tabDone('wa'); tabDone('rd'); renderProgress(); schedulePush();
-  });
+    if (fills.includes('wa')) job.wa = { text: c.wa.text };
+    if (fills.includes('rd')) job.rd = { url, text: c.rd.plain, html: rdHtml(c.rd.text) };
+    window.postMessage({ type: 'rc-fill', job }, location.origin);
+    // Unticked once filled, so pressing Post again for another place does not fill it twice.
+    fills.forEach((p) => { row(p).querySelector('input').checked = false; remember(p, text); if (src.value.trim() === text) tabDone(p); });
+    say(''); renderProgress(); schedulePush();
+  }
   document.addEventListener('rc-helper', drawAll);
   // Coming back from connecting an account in Buffer: look again.
   window.addEventListener('focus', () => { if (all.checked && Date.now() - all.checked > 15000 && !(all.ready && Object.values(PLACES).every(([to]) => all.ready[to] === true))) checkReady(); });
